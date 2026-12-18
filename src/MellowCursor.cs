@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 using System.Collections.Generic;
 using System.Security.Cryptography;
+using System.Reflection;
 using Timer=System.Windows.Forms.Timer;
 
 static class Native {
@@ -64,10 +65,23 @@ class Preferences {
 }
 
 static class Startup {
- const string Key="Software\\Microsoft\\Windows\\CurrentVersion\\Run";
- internal static bool Enabled {get{using(var key=Registry.CurrentUser.OpenSubKey(Key))return key!=null && (key.GetValue("MellowCursor") as string)==Command;}}
- static string Command {get{return "\""+Application.ExecutablePath+"\" --quiet";}}
- internal static void Set(bool enabled){using(var key=Registry.CurrentUser.CreateSubKey(Key)){if(enabled)key.SetValue("MellowCursor",Command);else key.DeleteValue("MellowCursor",false);}}
+ internal static string Shortcut {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup),"MellowCursor.lnk");}}
+ internal static bool Enabled {get{
+  if(!File.Exists(Shortcut))return false;
+  object shell=null,link=null;
+  try{shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));link=shell.GetType().InvokeMember("CreateShortcut",BindingFlags.InvokeMethod,null,shell,new object[]{Shortcut});string target=(string)link.GetType().InvokeMember("TargetPath",BindingFlags.GetProperty,null,link,null);return string.Equals(target,Application.ExecutablePath,StringComparison.OrdinalIgnoreCase);}
+  finally{if(link!=null)Marshal.ReleaseComObject(link);if(shell!=null)Marshal.ReleaseComObject(shell);}
+ }}
+ internal static void Set(bool enabled){
+  if(!enabled){if(File.Exists(Shortcut))File.Delete(Shortcut);return;}
+  Directory.CreateDirectory(Path.GetDirectoryName(Shortcut));object shell=null,link=null;
+  try{shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));link=shell.GetType().InvokeMember("CreateShortcut",BindingFlags.InvokeMethod,null,shell,new object[]{Shortcut});
+   link.GetType().InvokeMember("TargetPath",BindingFlags.SetProperty,null,link,new object[]{Application.ExecutablePath});
+   link.GetType().InvokeMember("Arguments",BindingFlags.SetProperty,null,link,new object[]{"--quiet"});
+   link.GetType().InvokeMember("WorkingDirectory",BindingFlags.SetProperty,null,link,new object[]{AppDomain.CurrentDomain.BaseDirectory});
+   link.GetType().InvokeMember("Save",BindingFlags.InvokeMethod,null,link,null);
+  }finally{if(link!=null)Marshal.ReleaseComObject(link);if(shell!=null)Marshal.ReleaseComObject(shell);}
+ }
  internal static void RestartAfterCrash(){
   if(!Preferences.Load().KeepApplied)return;
   string file=Path.Combine(Preferences.Data,"restart-budget.json");List<long> times;
@@ -163,7 +177,7 @@ static class Program {
      case "--no-click":pref.ClickFeedback=false;changed=true;break;
      case "--keep-running":pref.KeepApplied=true;changed=true;break;
      case "--no-recovery":pref.KeepApplied=false;changed=true;break;
-     case "--autostart":Startup.Set(true);break;
+     case "--autostart":try{Startup.Set(true);}catch(Exception startupError){Log(startupError);}break;
      case "--no-autostart":Startup.Set(false);break;
      case "--quiet":quiet=true;break;
      default:throw new ArgumentException("Unknown argument: "+args[i]);
@@ -249,7 +263,7 @@ class SettingsWindow:Form {
   var sizes=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(288,290),Width=255};sizes.Items.AddRange(new object[]{"Small / 小","Medium / 中","Large / 大"});sizes.SelectedIndex=context.Pref.Size=="small"?0:context.Pref.Size=="large"?2:1;sizes.SelectedIndexChanged+=(a,b)=>context.Change(p=>p.Size=new[]{"small","medium","large"}[sizes.SelectedIndex]);Controls.Add(sizes);
   var idle=new CheckBox{Text="Idle sway / 停留摆动",Checked=context.Pref.IdleAnimation,AutoSize=true,Location=new Point(24,336)};idle.CheckedChanged+=(a,b)=>context.Change(p=>p.IdleAnimation=idle.Checked);Controls.Add(idle);
   var clicks=new CheckBox{Text="Click feedback / 点击反馈",Checked=context.Pref.ClickFeedback,AutoSize=true,Location=new Point(288,336)};clicks.CheckedChanged+=(a,b)=>context.Change(p=>p.ClickFeedback=clicks.Checked);Controls.Add(clicks);
-  var startup=new CheckBox{Text="Start with Windows / 登录自启动",Checked=Startup.Enabled,AutoSize=true,Location=new Point(24,378)};startup.CheckedChanged+=(a,b)=>Startup.Set(startup.Checked);Controls.Add(startup);
+  var startup=new CheckBox{Text="Start with Windows / 登录自启动",Checked=Startup.Enabled,AutoSize=true,Location=new Point(24,378)};bool updatingStartup=false;startup.CheckedChanged+=(a,b)=>{if(updatingStartup)return;try{Startup.Set(startup.Checked);}catch(Exception error){Program.Log(error);updatingStartup=true;startup.Checked=Startup.Enabled;updatingStartup=false;MessageBox.Show(this,"Windows denied access to the Startup folder. The cursor theme can keep running.\nWindows 拒绝写入启动文件夹；光标主题仍继续运行。请使用有权限的账户配置登录启动。","MellowCursor",MessageBoxButtons.OK,MessageBoxIcon.Information);}};Controls.Add(startup);
   var keep=new CheckBox{Text="Keep applied / 持续保持",Checked=context.Pref.KeepApplied,AutoSize=true,Location=new Point(310,378)};keep.CheckedChanged+=(a,b)=>context.Change(p=>p.KeepApplied=keep.Checked);Controls.Add(keep);
   Controls.Add(new Label{Text="Close this window to keep running in the tray.  Ctrl + Alt + F12 exits and restores.\n关闭设置后驻留托盘；按 Ctrl + Alt + F12 退出并恢复鼠标。",AutoSize=true,ForeColor=Color.DimGray,Location=new Point(24,422),Font=new Font("Segoe UI",8.5f)});
   AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;

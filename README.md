@@ -18,11 +18,13 @@
 
 ## 使用
 
-1. 从 [Releases](https://github.com/linxi-1021/mellow-cursor/releases) 下载 `MellowCursor-v0.1.1-Windows.zip`。
+1. 从 [Releases](https://github.com/linxi-1021/mellow-cursor/releases) 下载 `MellowCursor-v0.1.2-Windows.zip`。
 2. **完整解压**，双击 `MellowCursor.exe`，选择配色即可。
 3. 关闭设置窗口后继续在托盘运行；双击托盘图标可重新打开设置。
 4. 按 **Ctrl + Alt + F12**，或选择托盘菜单中的“退出并恢复”，恢复 Windows 原有光标方案。
 5. 想持续保持时，勾选 **Start with Windows / 登录自启动** 和 **Keep applied / 持续保持**。前者在登录 Windows 后静默启动；后者检测系统光标重置并自动重应用，异常退出时尝试重启程序。主动退出仍会恢复原方案，并在当前登录会话内保持退出；若自启动仍开启，下次登录会再次启动。
+
+若 Windows 拒绝写入当前用户的启动文件夹，自启动不会启用，主题仍可继续运行；需要有权限的账户创建启动快捷方式。
 
 运行要求：Windows 10/11、.NET Framework 4.8。便携包无需 Python、无需管理员权限，不发送网络请求。登录自启动默认不写入，需要通过设置或命令行启用。
 
@@ -76,7 +78,7 @@ python tests\verify_assets.py
 
 `tests/runtime_smoke.py --exe <path> --apply` 会临时应用光标并验证配色、尺寸、正常退出与异常恢复；请先退出其他鼠标主题程序。常规资源测试与 CI 不应用鼠标设置。
 
-`tests/persistence_smoke.py --exe <path> --apply` 验证系统整体重置、单个文本光标重置后的自动恢复，以及异常重启和主动退出。开启自启动仅写入当前用户的 `Run\MellowCursor` 项，可在设置中取消。
+`tests/persistence_smoke.py --exe <path> --apply` 验证系统整体重置、单个文本光标重置后的自动恢复，以及异常重启和主动退出。开启自启动在当前用户的 Windows“启动”文件夹创建 `MellowCursor.lnk`，可在设置中取消，不需要写入注册表启动项。
 
 ## 实现
 
