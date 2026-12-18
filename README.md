@@ -10,11 +10,11 @@
 
 ## 演示视频
 
-[![MellowCursor 动态效果演示](docs/demo.gif)](https://github.com/linxi-1021/mellow-cursor/blob/main/docs/demo.mp4)
+[![MellowCursor Windows 实机操作录屏](docs/desktop-demo.gif)](https://github.com/linxi-1021/mellow-cursor/blob/main/docs/desktop-demo.mp4)
 
-[▶ 观看 / 下载 20 秒演示视频（MP4，720p）](docs/demo.mp4)
+[▶ 观看 / 下载 Windows 实机操作录屏（MP4，720p，约 1 分钟）](docs/desktop-demo.mp4)
 
-展示 8 套配色、13 种状态、停留摆动、按压与释放反馈以及三档大小。演示由程序实际使用的 CUR/ANI 资源生成，并放大以便查看。
+在 Windows 桌面的原生交互测试窗口中实录，逐一触发全部 13 种系统光标，包含实际文字选择、按钮按压与释放、8 套配色和三档大小切换。录屏直接捕获桌面与系统光标；测试窗口只提供控件和状态触发区域，不绘制光标图片。
 
 ## 使用
 
@@ -67,7 +67,7 @@ python tests\verify_assets.py
 
 已有资源时可用 `build.ps1 -SkipAssets` 仅编译应用。输出分别位于 `build/MellowCursor` 与 `dist`。
 
-安装 FFmpeg 后，运行 `python tools/render_demo.py` 可重新生成演示视频和 README 动态预览。
+实录工具位于 `tools/DesktopDemo.cs` 和 `tools/record_desktop_demo.py`，使用 FFmpeg Desktop Duplication 捕获测试窗口区域。测试会实际移动和点击鼠标，结束后恢复玫瑰粉中号。早期资源动画生成器保留在 `tools/render_demo.py`，README 默认展示实机录屏。
 
 `tests/runtime_smoke.py --exe <path> --apply` 会临时应用光标并验证配色、尺寸、正常退出与异常恢复；请先退出其他鼠标主题程序。常规资源测试与 CI 不应用鼠标设置。
 
