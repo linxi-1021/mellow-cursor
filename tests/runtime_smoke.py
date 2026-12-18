@@ -16,7 +16,7 @@ def main():
     def active(size):
         return all(v[:4]==(round(56*size/128),round(56*size/128),size,size) for v in snapshot().values())
     try:
-        owner=subprocess.Popen([exe,'--quiet','--theme','rose','--size','medium'])
+        owner=subprocess.Popen([exe,'--quiet','--theme','rose','--size','medium','--no-recovery'])
         wait_for(lambda:active(128),'initial role load')
         palettes=json.loads((a.exe.parent/'themes'/'palettes.json').read_text(encoding='utf-8'))
         for key,theme in palettes.items():
@@ -27,7 +27,7 @@ def main():
             command('--quiet','--size',name);wait_for(lambda:active(n),'size '+name)
         command('--quiet','--color','#45aabb');wait_for(lambda:has_color(32512,(69,170,187)) and has_color(32649,(69,170,187)),'custom recolor')
         command('--stop');owner.wait(timeout=12);wait_for(lambda:snapshot()==baseline,'normal restore')
-        owner=subprocess.Popen([exe,'--quiet','--theme','rose','--size','medium'])
+        owner=subprocess.Popen([exe,'--quiet','--theme','rose','--size','medium','--no-recovery'])
         wait_for(lambda:active(128),'restart');owner.kill();owner.wait(timeout=12)
         wait_for(lambda:snapshot()==baseline,'watchdog restore')
         print('PASS: 8 live palettes, custom color, 3 sizes, all 13 roles, normal restore and crash restore')

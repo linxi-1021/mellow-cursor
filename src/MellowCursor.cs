@@ -7,9 +7,25 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using Microsoft.Win32;
+using System.Collections.Generic;
+using System.Security.Cryptography;
 using Timer=System.Windows.Forms.Timer;
 
 static class Native {
+ [StructLayout(LayoutKind.Sequential)] struct IconInfo {public bool Icon;public uint X,Y;public IntPtr Mask,Color;}
+ [StructLayout(LayoutKind.Sequential)] struct BitmapInfo {public int Type,Width,Height,Stride;public ushort Planes,BitsPerPixel;public IntPtr Bits;}
+ [DllImport("user32.dll")] static extern bool GetIconInfo(IntPtr icon,out IconInfo info);
+ [DllImport("gdi32.dll")] static extern int GetObject(IntPtr obj,int size,out BitmapInfo info);
+ [DllImport("gdi32.dll")] static extern int GetBitmapBits(IntPtr bitmap,int size,byte[] bytes);
+ [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
+ internal static string Fingerprint(uint role){
+  IconInfo icon;if(!GetIconInfo(LoadCursor(IntPtr.Zero,new IntPtr(role)),out icon))return "missing";
+  try{BitmapInfo bitmap;IntPtr image=icon.Color!=IntPtr.Zero?icon.Color:icon.Mask;if(GetObject(image,Marshal.SizeOf(typeof(BitmapInfo)),out bitmap)==0)return "missing";
+   byte[] pixels=new byte[bitmap.Stride*bitmap.Height];if(GetBitmapBits(image,pixels.Length,pixels)==0)return "missing";
+   using(var sha=SHA256.Create())return icon.X+":"+icon.Y+":"+bitmap.Width+":"+bitmap.Height+":"+Convert.ToBase64String(sha.ComputeHash(pixels));
+  }finally{if(icon.Mask!=IntPtr.Zero)DeleteObject(icon.Mask);if(icon.Color!=IntPtr.Zero)DeleteObject(icon.Color);}
+ }
  [StructLayout(LayoutKind.Sequential)] internal struct Point {public int X,Y;}
  [StructLayout(LayoutKind.Sequential)] internal struct CursorInfo {public int Size,Flags;public IntPtr Cursor;public Point Position;}
  [DllImport("user32.dll")] internal static extern bool SetProcessDpiAwarenessContext(IntPtr c);
@@ -31,6 +47,7 @@ class Preferences {
  public string Size="medium";
  public bool IdleAnimation=true;
  public bool ClickFeedback=true;
+ public bool KeepApplied=true;
  public int Pixels {get{return Size=="small"?96:Size=="large"?160:128;}}
  public static readonly string Data=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MellowCursor");
  static string FilePath {get{return Path.Combine(Data,"settings.json");}}
@@ -44,6 +61,21 @@ class Preferences {
   try{if(CustomColor!="")ColorTranslator.FromHtml(CustomColor);}catch{CustomColor="";}
  }
  public void Save(){Normalize();Directory.CreateDirectory(Data);File.WriteAllText(FilePath,new JavaScriptSerializer().Serialize(this));}
+}
+
+static class Startup {
+ const string Key="Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+ internal static bool Enabled {get{using(var key=Registry.CurrentUser.OpenSubKey(Key))return key!=null && (key.GetValue("MellowCursor") as string)==Command;}}
+ static string Command {get{return "\""+Application.ExecutablePath+"\" --quiet";}}
+ internal static void Set(bool enabled){using(var key=Registry.CurrentUser.CreateSubKey(Key)){if(enabled)key.SetValue("MellowCursor",Command);else key.DeleteValue("MellowCursor",false);}}
+ internal static void RestartAfterCrash(){
+  if(!Preferences.Load().KeepApplied)return;
+  string file=Path.Combine(Preferences.Data,"restart-budget.json");List<long> times;
+  try{times=new JavaScriptSerializer().Deserialize<List<long>>(File.ReadAllText(file));}catch{times=new List<long>();}
+  long now=DateTime.UtcNow.Ticks;times.RemoveAll(t=>now-t>TimeSpan.FromMinutes(1).Ticks);if(times.Count>=3)return;
+  times.Add(now);File.WriteAllText(file,new JavaScriptSerializer().Serialize(times));Thread.Sleep(800);
+  Process.Start(new ProcessStartInfo(Application.ExecutablePath,"--quiet"){UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden});
+ }
 }
 
 static class Themes {
@@ -110,7 +142,7 @@ static class Program {
   Directory.CreateDirectory(Preferences.Data);
   if(args.Length>0&&args[0]=="--watch"){
    Session=args[2];try{Process.GetProcessById(int.Parse(args[1])).WaitForExit();}catch{}
-   if(!File.Exists(Clean))Native.Restore();return 0;
+   if(!File.Exists(Clean)){Native.Restore();Startup.RestartAfterCrash();}return 0;
   }
   if(args.Length>0&&args[0]=="--stop"){if(!Signal(StopName))Native.Restore();return 0;}
   Native.SetProcessDpiAwarenessContext(new IntPtr(-4));
@@ -129,6 +161,10 @@ static class Program {
      case "--size":string size=args[++i];if(size!="small"&&size!="medium"&&size!="large")throw new ArgumentException("Unknown size: "+size);pref.Size=size;changed=true;break;
      case "--no-idle":pref.IdleAnimation=false;changed=true;break;
      case "--no-click":pref.ClickFeedback=false;changed=true;break;
+     case "--keep-running":pref.KeepApplied=true;changed=true;break;
+     case "--no-recovery":pref.KeepApplied=false;changed=true;break;
+     case "--autostart":Startup.Set(true);break;
+     case "--no-autostart":Startup.Set(false);break;
      case "--quiet":quiet=true;break;
      default:throw new ArgumentException("Unknown argument: "+args[i]);
     }
@@ -155,6 +191,8 @@ class CursorContext:ApplicationContext {
  readonly Timer timer=new Timer();readonly Stopwatch clock=Stopwatch.StartNew();readonly NotifyIcon tray=new NotifyIcon();
  string folder,current="",handCurrent="";IntPtr hand;Native.Point previous;bool downBefore,handBefore;double moved,clickUntil,handUntil;int polls,switches;
  SettingsWindow settings;
+ readonly Dictionary<uint,string> expected=new Dictionary<uint,string>();
+ double checkedAt;int repairs;
  internal CursorContext(Preferences p,EventWaitHandle s,EventWaitHandle r,EventWaitHandle sh,bool open){
   pref=p;stop=s;reload=r;show=sh;
   var watch=new ProcessStartInfo(Application.ExecutablePath,"--watch "+Process.GetCurrentProcess().Id+" "+Program.Session){UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden};Process.Start(watch);
@@ -172,7 +210,7 @@ class CursorContext:ApplicationContext {
   for(int i=0;i<Themes.Roles.Length;i++)SetRole(Themes.Files[i],Themes.Roles[i]);
   current="";handCurrent="role-hand.cur";hand=Native.LoadCursor(IntPtr.Zero,new IntPtr(32649));SetArrow("native-move-0.cur");moved=clock.Elapsed.TotalSeconds;
  }
- void SetRole(string name,uint role){var h=Native.Read(Path.Combine(folder,name),pref.Pixels);if(!Native.SetSystemCursor(h,role)){Native.DestroyCursor(h);throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());}}
+ void SetRole(string name,uint role){var h=Native.Read(Path.Combine(folder,name),pref.Pixels);if(!Native.SetSystemCursor(h,role)){Native.DestroyCursor(h);throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());}expected[role]=Native.Fingerprint(role);}
  void SetArrow(string name){if(name==current)return;SetRole(name,32512);current=name;switches++;}
  void Tick(){
   if(stop.WaitOne(0)||((Native.GetAsyncKeyState(0x11)&0x8000)!=0&&(Native.GetAsyncKeyState(0x12)&0x8000)!=0&&(Native.GetAsyncKeyState(0x7B)&0x8000)!=0)){ExitThread();return;}
@@ -187,7 +225,8 @@ class CursorContext:ApplicationContext {
   if(handFile!=handCurrent){SetRole(handFile,32649);handCurrent=handFile;}
   if(downBefore&&!down)clickUntil=now+.2;downBefore=down;
   SetArrow(pref.ClickFeedback&&down?"native-pressed.cur":pref.ClickFeedback&&now<clickUntil?"native-click.ani":pref.IdleAnimation&&now-moved>.35?"native-idle.ani":"native-move-0.cur");
-  if(++polls%300==0)File.WriteAllText(Path.Combine(Preferences.Data,"health.json"),new JavaScriptSerializer().Serialize(new {pid=Process.GetCurrentProcess().Id,theme=pref.CustomColor==""?pref.Theme:pref.CustomColor,size=pref.Size,backend="native-system-cursor",polls=polls,switches=switches}));
+  if(pref.KeepApplied&&now-checkedAt>2){checkedAt=now;bool reset=false;foreach(var item in expected)if(Native.Fingerprint(item.Key)!=item.Value){reset=true;break;}if(reset){ApplyTheme();repairs++;}}
+  if(++polls%300==0)File.WriteAllText(Path.Combine(Preferences.Data,"health.json"),new JavaScriptSerializer().Serialize(new {pid=Process.GetCurrentProcess().Id,theme=pref.CustomColor==""?pref.Theme:pref.CustomColor,size=pref.Size,backend="native-system-cursor",polls=polls,switches=switches,keepApplied=pref.KeepApplied,repairs=repairs}));
  }
  void OpenSettings(){if(settings==null||settings.IsDisposed)settings=new SettingsWindow(this);settings.Show();settings.Activate();}
  protected override void ExitThreadCore(){timer.Stop();timer.Dispose();tray.Dispose();if(settings!=null)settings.Dispose();base.ExitThreadCore();}
@@ -196,7 +235,7 @@ class CursorContext:ApplicationContext {
 class SettingsWindow:Form {
  readonly CursorContext context;
  internal SettingsWindow(CursorContext c){
-  context=c;Text="MellowCursor";ClientSize=new Size(570,425);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;BackColor=Color.FromArgb(250,248,251);Font=new Font("Segoe UI",10);
+  context=c;Text="MellowCursor";ClientSize=new Size(570,470);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;BackColor=Color.FromArgb(250,248,251);Font=new Font("Segoe UI",10);
   var title=new Label{Text="MellowCursor",Font=new Font("Segoe UI",23,FontStyle.Bold),AutoSize=true,Location=new Point(24,18)};Controls.Add(title);
   Controls.Add(new Label{Text="Soft colors. Native motion.  /  柔和配色，原生跟随",AutoSize=true,ForeColor=Color.DimGray,Location=new Point(27,67)});
   for(int i=0;i<Themes.Keys.Length;i++){
@@ -210,7 +249,9 @@ class SettingsWindow:Form {
   var sizes=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(288,290),Width=255};sizes.Items.AddRange(new object[]{"Small / 小","Medium / 中","Large / 大"});sizes.SelectedIndex=context.Pref.Size=="small"?0:context.Pref.Size=="large"?2:1;sizes.SelectedIndexChanged+=(a,b)=>context.Change(p=>p.Size=new[]{"small","medium","large"}[sizes.SelectedIndex]);Controls.Add(sizes);
   var idle=new CheckBox{Text="Idle sway / 停留摆动",Checked=context.Pref.IdleAnimation,AutoSize=true,Location=new Point(24,336)};idle.CheckedChanged+=(a,b)=>context.Change(p=>p.IdleAnimation=idle.Checked);Controls.Add(idle);
   var clicks=new CheckBox{Text="Click feedback / 点击反馈",Checked=context.Pref.ClickFeedback,AutoSize=true,Location=new Point(288,336)};clicks.CheckedChanged+=(a,b)=>context.Change(p=>p.ClickFeedback=clicks.Checked);Controls.Add(clicks);
-  Controls.Add(new Label{Text="Close this window to keep running in the tray.  Ctrl + Alt + F12 exits and restores.\n关闭设置后驻留托盘；按 Ctrl + Alt + F12 退出并恢复鼠标。",AutoSize=true,ForeColor=Color.DimGray,Location=new Point(24,378),Font=new Font("Segoe UI",8.5f)});
+  var startup=new CheckBox{Text="Start with Windows / 登录自启动",Checked=Startup.Enabled,AutoSize=true,Location=new Point(24,378)};startup.CheckedChanged+=(a,b)=>Startup.Set(startup.Checked);Controls.Add(startup);
+  var keep=new CheckBox{Text="Keep applied / 持续保持",Checked=context.Pref.KeepApplied,AutoSize=true,Location=new Point(310,378)};keep.CheckedChanged+=(a,b)=>context.Change(p=>p.KeepApplied=keep.Checked);Controls.Add(keep);
+  Controls.Add(new Label{Text="Close this window to keep running in the tray.  Ctrl + Alt + F12 exits and restores.\n关闭设置后驻留托盘；按 Ctrl + Alt + F12 退出并恢复鼠标。",AutoSize=true,ForeColor=Color.DimGray,Location=new Point(24,422),Font=new Font("Segoe UI",8.5f)});
   AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
  }
  void RefreshChoices(){

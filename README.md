@@ -18,12 +18,13 @@
 
 ## 使用
 
-1. 从 [Releases](https://github.com/linxi-1021/mellow-cursor/releases) 下载 `MellowCursor-v0.1.0-Windows.zip`。
+1. 从 [Releases](https://github.com/linxi-1021/mellow-cursor/releases) 下载 `MellowCursor-v0.1.1-Windows.zip`。
 2. **完整解压**，双击 `MellowCursor.exe`，选择配色即可。
 3. 关闭设置窗口后继续在托盘运行；双击托盘图标可重新打开设置。
 4. 按 **Ctrl + Alt + F12**，或选择托盘菜单中的“退出并恢复”，恢复 Windows 原有光标方案。
+5. 想持续保持时，勾选 **Start with Windows / 登录自启动** 和 **Keep applied / 持续保持**。前者在登录 Windows 后静默启动；后者检测系统光标重置并自动重应用，异常退出时尝试重启程序。主动退出仍会恢复原方案，并在当前登录会话内保持退出；若自启动仍开启，下次登录会再次启动。
 
-运行要求：Windows 10/11、.NET Framework 4.8。便携包无需 Python、无需管理员权限，不写入开机启动项，不发送网络请求。
+运行要求：Windows 10/11、.NET Framework 4.8。便携包无需 Python、无需管理员权限，不发送网络请求。登录自启动默认不写入，需要通过设置或命令行启用。
 
 ## 功能
 
@@ -35,6 +36,7 @@
 - **统一视觉**：所有状态共用白边、轻柔投影与低强度光晕。
 - **原生跟随**：Windows 更新鼠标位置和播放 ANI；没有透明置顶窗口，没有逐帧软件叠层，也没有鼠标低级钩子。
 - **退出恢复**：运行期间临时替换系统光标，独立守护进程在主程序异常退出后尝试恢复。
+- **持续保持**：每两秒核对原生光标指纹，检测到系统重置后重应用；异常退出可自动重启，连续一分钟最多尝试三次。主动退出不会被重新拉起。
 
 ![Cursor states](docs/states.png)
 
@@ -46,6 +48,9 @@
 .\MellowCursor.exe --color "#45aabb"
 .\MellowCursor.exe --no-idle --no-click
 .\MellowCursor.exe --quiet
+.\MellowCursor.exe --quiet --autostart --keep-running
+.\MellowCursor.exe --no-autostart
+.\MellowCursor.exe --no-recovery
 .\MellowCursor.exe --stop
 .\MellowCursor.exe --validate
 ```
@@ -70,6 +75,8 @@ python tests\verify_assets.py
 实录工具位于 `tools/DesktopDemo.cs` 和 `tools/record_desktop_demo.py`，使用 FFmpeg Desktop Duplication 捕获测试窗口区域。测试会实际移动和点击鼠标，结束后恢复玫瑰粉中号。早期资源动画生成器保留在 `tools/render_demo.py`，README 默认展示实机录屏。
 
 `tests/runtime_smoke.py --exe <path> --apply` 会临时应用光标并验证配色、尺寸、正常退出与异常恢复；请先退出其他鼠标主题程序。常规资源测试与 CI 不应用鼠标设置。
+
+`tests/persistence_smoke.py --exe <path> --apply` 验证系统整体重置、单个文本光标重置后的自动恢复，以及异常重启和主动退出。开启自启动仅写入当前用户的 `Run\MellowCursor` 项，可在设置中取消。
 
 ## 实现
 

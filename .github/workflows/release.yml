@@ -5,7 +5,7 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v0.1.0
+        default: v0.1.1
 permissions:
   contents: write
 jobs:
@@ -32,12 +32,15 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag }}
           REPOSITORY: ${{ github.repository }}
         run: |
+          $tag = 'v' + (Get-Content -LiteralPath VERSION -Raw).Trim()
+          if ($tag -ne $env:RELEASE_TAG) { throw 'Release tag must match VERSION' }
           gh release view $env:RELEASE_TAG --repo $env:REPOSITORY
           if ($LASTEXITCODE -ne 0) {
-            gh release create $env:RELEASE_TAG --repo $env:REPOSITORY --target $env:GITHUB_SHA --draft --title "MellowCursor $env:RELEASE_TAG" --notes-file docs/release-v0.1.0.md
+            gh release create $env:RELEASE_TAG --repo $env:REPOSITORY --target $env:GITHUB_SHA --draft --title "MellowCursor $env:RELEASE_TAG" --notes-file "docs/release-$tag.md"
             if ($LASTEXITCODE -ne 0) { throw 'Release creation failed' }
           }
-          gh release upload $env:RELEASE_TAG ./dist/MellowCursor-v0.1.0-Windows.zip ./dist/SHA256SUMS.txt --repo $env:REPOSITORY --clobber
+          $archive = Join-Path 'dist' "MellowCursor-$tag-Windows.zip"
+          gh release upload $env:RELEASE_TAG $archive ./dist/SHA256SUMS.txt --repo $env:REPOSITORY --clobber
           if ($LASTEXITCODE -ne 0) { throw 'Release asset upload failed' }
           gh release edit $env:RELEASE_TAG --repo $env:REPOSITORY --draft=false --latest
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
