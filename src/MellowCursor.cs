@@ -1,0 +1,219 @@
+using System;
+using System.IO;
+using System.Drawing;
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using Timer=System.Windows.Forms.Timer;
+
+static class Native {
+ [StructLayout(LayoutKind.Sequential)] internal struct Point {public int X,Y;}
+ [StructLayout(LayoutKind.Sequential)] internal struct CursorInfo {public int Size,Flags;public IntPtr Cursor;public Point Position;}
+ [DllImport("user32.dll")] internal static extern bool SetProcessDpiAwarenessContext(IntPtr c);
+ [DllImport("user32.dll")] internal static extern bool GetCursorPos(out Point p);
+ [DllImport("user32.dll")] internal static extern short GetAsyncKeyState(int k);
+ [DllImport("user32.dll")] internal static extern bool GetCursorInfo(ref CursorInfo info);
+ [DllImport("user32.dll")] internal static extern IntPtr LoadCursor(IntPtr instance,IntPtr id);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)] internal static extern IntPtr LoadImage(IntPtr instance,string name,uint type,int width,int height,uint flags);
+ [DllImport("user32.dll",SetLastError=true)] internal static extern bool SetSystemCursor(IntPtr cursor,uint role);
+ [DllImport("user32.dll")] internal static extern bool DestroyCursor(IntPtr cursor);
+ [DllImport("user32.dll")] internal static extern bool SystemParametersInfo(uint a,uint b,IntPtr c,uint d);
+ internal static void Restore(){SystemParametersInfo(0x57,0,IntPtr.Zero,0);}
+ internal static IntPtr Read(string file,int pixels){var h=LoadImage(IntPtr.Zero,file,2,pixels,pixels,0x10);if(h==IntPtr.Zero)throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(),"Cannot load cursor: "+Path.GetFileName(file));return h;}
+}
+
+class Preferences {
+ public string Theme="rose";
+ public string CustomColor="";
+ public string Size="medium";
+ public bool IdleAnimation=true;
+ public bool ClickFeedback=true;
+ public int Pixels {get{return Size=="small"?96:Size=="large"?160:128;}}
+ public static readonly string Data=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MellowCursor");
+ static string FilePath {get{return Path.Combine(Data,"settings.json");}}
+ public static Preferences Load(){
+  try {if(File.Exists(FilePath)){var p=new JavaScriptSerializer().Deserialize<Preferences>(File.ReadAllText(FilePath));p.Normalize();return p;}}catch{}
+  return new Preferences();
+ }
+ public void Normalize(){
+  if(Array.IndexOf(Themes.Keys,Theme)<0)Theme="rose";
+  if(Size!="small"&&Size!="medium"&&Size!="large")Size="medium";
+  try{if(CustomColor!="")ColorTranslator.FromHtml(CustomColor);}catch{CustomColor="";}
+ }
+ public void Save(){Normalize();Directory.CreateDirectory(Data);File.WriteAllText(FilePath,new JavaScriptSerializer().Serialize(this));}
+}
+
+static class Themes {
+ internal static readonly string[] Keys={"rose","lavender","ocean","mint","peach","sunshine","coral","graphite"};
+ internal static readonly string[] Names={"Rose Pink · 玫瑰粉","Lavender · 薰衣草","Ocean Blue · 海洋蓝","Mint Green · 薄荷绿","Peach · 蜜桃橙","Sunshine · 日光黄","Coral · 珊瑚红","Graphite · 石墨灰"};
+ internal static readonly string[] Colors={"#dd52a8","#9775e7","#428fe1","#38ad96","#e88b62","#c79926","#e76578","#67728a"};
+ internal static readonly uint[] Roles={32513,32514,32515,32516,32642,32643,32644,32645,32646,32648,32649,32650};
+ internal static readonly string[] Files={"role-text.cur","role-busy.ani","role-cross.cur","role-up.cur","role-size-nwse.cur","role-size-nesw.cur","role-size-we.cur","role-size-ns.cur","role-move.cur","role-no.cur","role-hand.cur","role-working.ani"};
+ internal static string Base {get{return Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"themes");}}
+ internal static string Folder(Preferences p){
+  if(p.CustomColor=="")return Path.Combine(Base,p.Theme);
+  var color=ColorTranslator.FromHtml(p.CustomColor);
+  string cache=Path.Combine(Preferences.Data,"themes-v0.1.0",color.R.ToString("x2")+color.G.ToString("x2")+color.B.ToString("x2"));
+  if(!File.Exists(Path.Combine(cache,"complete"))){
+   Directory.CreateDirectory(cache);
+   foreach(var file in Directory.GetFiles(Path.Combine(Base,"rose"))){
+    string ext=Path.GetExtension(file).ToLowerInvariant();if(ext!=".cur"&&ext!=".ani")continue;
+    byte[] bytes=File.ReadAllBytes(file);Recolor(bytes,color);File.WriteAllBytes(Path.Combine(cache,Path.GetFileName(file)),bytes);
+   }File.WriteAllText(Path.Combine(cache,"complete"),"0.1.0");
+  }return cache;
+ }
+ static uint U32(byte[] b,int n){return BitConverter.ToUInt32(b,n);}
+ internal static void Recolor(byte[] b,Color color){
+  if(b.Length<6)throw new InvalidDataException("Truncated cursor");
+  if(b[0]=='R'&&b[1]=='I'&&b[2]=='F'&&b[3]=='F')Visit(b,12,b.Length,color);
+  else TintCur(b,0,b.Length,color);
+ }
+ static void Visit(byte[] b,int pos,int end,Color color){
+  while(pos+8<=end){int len=checked((int)U32(b,pos+4));int next=checked(pos+8+len);if(next>end)throw new InvalidDataException("Invalid ANI chunk");
+   string tag=System.Text.Encoding.ASCII.GetString(b,pos,4);
+   if(tag=="LIST")Visit(b,pos+12,next,color);
+   else if(tag=="icon")TintCur(b,pos+8,len,color);
+   pos=next+(len&1);
+  }
+ }
+ static void TintCur(byte[] b,int start,int length,Color color){
+  int count=BitConverter.ToUInt16(b,start+4);
+  for(int frame=0;frame<count;frame++){
+   int off=checked(start+(int)U32(b,start+6+frame*16+12));
+   if(off+40>start+length||U32(b,off)!=40||BitConverter.ToUInt16(b,off+14)!=32)throw new InvalidDataException("Unsupported cursor bitmap");
+   int width=BitConverter.ToInt32(b,off+4),height=BitConverter.ToInt32(b,off+8)/2;
+   int end=checked(off+40+width*height*4);if(end>start+length)throw new InvalidDataException("Truncated cursor pixels");
+   for(int p=off+40;p<end;p+=4){
+    int blue=b[p],green=b[p+1],red=b[p+2];if(red-green<=25||blue-green<=15)continue;
+    double mix=Math.Min(1,Math.Max(0,(253-green)/171.0)),shade=Math.Min(1,red/221.0);
+    b[p]=(byte)Math.Round((253+(color.B-253)*mix)*shade);
+    b[p+1]=(byte)Math.Round((253+(color.G-253)*mix)*shade);
+    b[p+2]=(byte)Math.Round((253+(color.R-253)*mix)*shade);
+   }
+  }
+ }
+ internal static void Validate(){
+  foreach(string theme in Keys){string folder=Path.Combine(Base,theme);foreach(string file in Files){var h=Native.Read(Path.Combine(folder,file),128);Native.DestroyCursor(h);}
+   foreach(string name in new[]{"native-move-0.cur","native-idle.ani","native-pressed.cur","native-click.ani","role-hand-pressed.cur","role-hand-click.ani"}){var h=Native.Read(Path.Combine(folder,name),128);Native.DestroyCursor(h);}
+  }
+ }
+}
+
+static class Program {
+ internal const string StopName="Local\\MellowCursor.Stop",ReloadName="Local\\MellowCursor.Reload",ShowName="Local\\MellowCursor.Show";
+ internal static string Session;
+ internal static string Clean {get{return Path.Combine(Preferences.Data,"session-"+Session+".clean");}}
+ [STAThread] static int Main(string[] args){
+  Directory.CreateDirectory(Preferences.Data);
+  if(args.Length>0&&args[0]=="--watch"){
+   Session=args[2];try{Process.GetProcessById(int.Parse(args[1])).WaitForExit();}catch{}
+   if(!File.Exists(Clean))Native.Restore();return 0;
+  }
+  if(args.Length>0&&args[0]=="--stop"){if(!Signal(StopName))Native.Restore();return 0;}
+  Native.SetProcessDpiAwarenessContext(new IntPtr(-4));
+  if(args.Length>0&&args[0]=="--validate"){
+   try{Themes.Validate();File.WriteAllText(Path.Combine(Preferences.Data,"validation.txt"),"PASS: 8 palettes, 18 cursor resources each");return 0;}catch(Exception e){Log(e);return 1;}
+  }
+  if(args.Length>0&&args[0]=="--recolor-test"){
+   try{Color color=ColorTranslator.FromHtml(args[1]);byte[] b=File.ReadAllBytes(args[2]);Themes.Recolor(b,color);File.WriteAllBytes(args[3],b);return 0;}catch(Exception e){Log(e);return 1;}
+  }
+  bool first;using(var mutex=new Mutex(true,"Local\\MellowCursor",out first)){
+   Preferences pref=Preferences.Load();bool changed=false,quiet=false;
+   try{
+    for(int i=0;i<args.Length;i++)switch(args[i]){
+     case "--theme":string key=args[++i];if(Array.IndexOf(Themes.Keys,key)<0)throw new ArgumentException("Unknown theme: "+key);pref.Theme=key;pref.CustomColor="";changed=true;break;
+     case "--color":pref.CustomColor=ColorTranslator.ToHtml(ColorTranslator.FromHtml(args[++i]));changed=true;break;
+     case "--size":string size=args[++i];if(size!="small"&&size!="medium"&&size!="large")throw new ArgumentException("Unknown size: "+size);pref.Size=size;changed=true;break;
+     case "--no-idle":pref.IdleAnimation=false;changed=true;break;
+     case "--no-click":pref.ClickFeedback=false;changed=true;break;
+     case "--quiet":quiet=true;break;
+     default:throw new ArgumentException("Unknown argument: "+args[i]);
+    }
+    if(changed)pref.Save();
+    if(!first){Signal(ReloadName);if(!quiet)Signal(ShowName);return 0;}
+    Session=Guid.NewGuid().ToString("N");
+    Application.EnableVisualStyles();Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+    using(var stop=new EventWaitHandle(false,EventResetMode.ManualReset,StopName))
+    using(var reload=new EventWaitHandle(false,EventResetMode.ManualReset,ReloadName))
+    using(var show=new EventWaitHandle(false,EventResetMode.ManualReset,ShowName))
+    using(var context=new CursorContext(pref,stop,reload,show,!quiet)){Application.Run(context);}
+    return 0;
+   }catch(Exception e){Log(e);if(!quiet)MessageBox.Show(e.Message,"MellowCursor",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}
+   finally{if(first){Native.Restore();File.WriteAllText(Clean,"restored");}}
+  }
+ }
+ internal static bool Signal(string name){try{using(var e=EventWaitHandle.OpenExisting(name))e.Set();return true;}catch(WaitHandleCannotBeOpenedException){return false;}}
+ internal static void Log(Exception e){File.WriteAllText(Path.Combine(Preferences.Data,"error.log"),e.ToString());}
+}
+
+class CursorContext:ApplicationContext {
+ Preferences pref;
+ readonly EventWaitHandle stop,reload,show;
+ readonly Timer timer=new Timer();readonly Stopwatch clock=Stopwatch.StartNew();readonly NotifyIcon tray=new NotifyIcon();
+ string folder,current="",handCurrent="";IntPtr hand;Native.Point previous;bool downBefore,handBefore;double moved,clickUntil,handUntil;int polls,switches;
+ SettingsWindow settings;
+ internal CursorContext(Preferences p,EventWaitHandle s,EventWaitHandle r,EventWaitHandle sh,bool open){
+  pref=p;stop=s;reload=r;show=sh;
+  var watch=new ProcessStartInfo(Application.ExecutablePath,"--watch "+Process.GetCurrentProcess().Id+" "+Program.Session){UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden};Process.Start(watch);
+  tray.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);tray.Text="MellowCursor · Ctrl+Alt+F12 to exit";
+  var menu=new ContextMenuStrip();menu.Items.Add("Settings / 设置",null,(a,b)=>OpenSettings());menu.Items.Add("Exit & restore / 退出并恢复",null,(a,b)=>ExitThread());tray.ContextMenuStrip=menu;tray.DoubleClick+=(a,b)=>OpenSettings();tray.Visible=true;
+  ApplyTheme();Native.GetCursorPos(out previous);timer.Interval=12;timer.Tick+=(a,b)=>Tick();timer.Start();if(open)OpenSettings();
+ }
+ internal Preferences Pref {get{return pref;}}
+ internal void Change(Action<Preferences> update){update(pref);pref.Save();ApplyTheme();}
+ void ApplyTheme(){
+  folder=Themes.Folder(pref);
+  // Validate a complete theme before changing any system role.
+  foreach(string file in Themes.Files){var h=Native.Read(Path.Combine(folder,file),pref.Pixels);Native.DestroyCursor(h);}
+  foreach(string file in new[]{"native-move-0.cur","native-pressed.cur","native-idle.ani","native-click.ani","role-hand-pressed.cur","role-hand-click.ani"}){var h=Native.Read(Path.Combine(folder,file),pref.Pixels);Native.DestroyCursor(h);}
+  for(int i=0;i<Themes.Roles.Length;i++)SetRole(Themes.Files[i],Themes.Roles[i]);
+  current="";handCurrent="role-hand.cur";hand=Native.LoadCursor(IntPtr.Zero,new IntPtr(32649));SetArrow("native-move-0.cur");moved=clock.Elapsed.TotalSeconds;
+ }
+ void SetRole(string name,uint role){var h=Native.Read(Path.Combine(folder,name),pref.Pixels);if(!Native.SetSystemCursor(h,role)){Native.DestroyCursor(h);throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());}}
+ void SetArrow(string name){if(name==current)return;SetRole(name,32512);current=name;switches++;}
+ void Tick(){
+  if(stop.WaitOne(0)||((Native.GetAsyncKeyState(0x11)&0x8000)!=0&&(Native.GetAsyncKeyState(0x12)&0x8000)!=0&&(Native.GetAsyncKeyState(0x7B)&0x8000)!=0)){ExitThread();return;}
+  if(reload.WaitOne(0)){reload.Reset();pref=Preferences.Load();ApplyTheme();if(settings!=null&&!settings.IsDisposed)settings.Close();}
+  if(show.WaitOne(0)){show.Reset();OpenSettings();}
+  Native.Point point;if(!Native.GetCursorPos(out point))return;
+  double now=clock.Elapsed.TotalSeconds;if(point.X!=previous.X||point.Y!=previous.Y)moved=now;previous=point;
+  bool down=(Native.GetAsyncKeyState(1)&0x8000)!=0;
+  var info=new Native.CursorInfo();info.Size=Marshal.SizeOf(typeof(Native.CursorInfo));Native.GetCursorInfo(ref info);
+  bool handDown=down&&info.Cursor==hand;if(handBefore&&!down)handUntil=now+.22;handBefore=handDown;
+  string handFile=pref.ClickFeedback?(handDown?"role-hand-pressed.cur":now<handUntil?"role-hand-click.ani":"role-hand.cur"):"role-hand.cur";
+  if(handFile!=handCurrent){SetRole(handFile,32649);handCurrent=handFile;}
+  if(downBefore&&!down)clickUntil=now+.2;downBefore=down;
+  SetArrow(pref.ClickFeedback&&down?"native-pressed.cur":pref.ClickFeedback&&now<clickUntil?"native-click.ani":pref.IdleAnimation&&now-moved>.35?"native-idle.ani":"native-move-0.cur");
+  if(++polls%300==0)File.WriteAllText(Path.Combine(Preferences.Data,"health.json"),new JavaScriptSerializer().Serialize(new {pid=Process.GetCurrentProcess().Id,theme=pref.CustomColor==""?pref.Theme:pref.CustomColor,size=pref.Size,backend="native-system-cursor",polls=polls,switches=switches}));
+ }
+ void OpenSettings(){if(settings==null||settings.IsDisposed)settings=new SettingsWindow(this);settings.Show();settings.Activate();}
+ protected override void ExitThreadCore(){timer.Stop();timer.Dispose();tray.Dispose();if(settings!=null)settings.Dispose();base.ExitThreadCore();}
+}
+
+class SettingsWindow:Form {
+ readonly CursorContext context;
+ internal SettingsWindow(CursorContext c){
+  context=c;Text="MellowCursor";ClientSize=new Size(570,425);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;BackColor=Color.FromArgb(250,248,251);Font=new Font("Segoe UI",10);
+  var title=new Label{Text="MellowCursor",Font=new Font("Segoe UI",23,FontStyle.Bold),AutoSize=true,Location=new Point(24,18)};Controls.Add(title);
+  Controls.Add(new Label{Text="Soft colors. Native motion.  /  柔和配色，原生跟随",AutoSize=true,ForeColor=Color.DimGray,Location=new Point(27,67)});
+  for(int i=0;i<Themes.Keys.Length;i++){
+   int index=i;var button=new Button{Text=Themes.Names[i],Location=new Point(24+(i%2)*264,107+(i/2)*43),Size=new Size(255,35),FlatStyle=FlatStyle.Flat,BackColor=ColorTranslator.FromHtml(Themes.Colors[i]),ForeColor=Color.White};
+   button.FlatAppearance.BorderSize=context.Pref.CustomColor==""&&context.Pref.Theme==Themes.Keys[i]?3:0;
+   button.Click+=(a,b)=>{context.Change(p=>{p.Theme=Themes.Keys[index];p.CustomColor="";});RefreshChoices();};Controls.Add(button);
+  }
+  var custom=new Button{Text="Custom color / 自定义颜色…",Location=new Point(24,286),Size=new Size(255,33)};custom.Click+=(a,b)=>{
+   using(var dialog=new ColorDialog{FullOpen=true,Color=ColorTranslator.FromHtml(context.Pref.CustomColor==""?Themes.Colors[Array.IndexOf(Themes.Keys,context.Pref.Theme)]:context.Pref.CustomColor)})if(dialog.ShowDialog()==DialogResult.OK){context.Change(p=>p.CustomColor=ColorTranslator.ToHtml(dialog.Color));RefreshChoices();}
+  };Controls.Add(custom);
+  var sizes=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(288,290),Width=255};sizes.Items.AddRange(new object[]{"Small / 小","Medium / 中","Large / 大"});sizes.SelectedIndex=context.Pref.Size=="small"?0:context.Pref.Size=="large"?2:1;sizes.SelectedIndexChanged+=(a,b)=>context.Change(p=>p.Size=new[]{"small","medium","large"}[sizes.SelectedIndex]);Controls.Add(sizes);
+  var idle=new CheckBox{Text="Idle sway / 停留摆动",Checked=context.Pref.IdleAnimation,AutoSize=true,Location=new Point(24,336)};idle.CheckedChanged+=(a,b)=>context.Change(p=>p.IdleAnimation=idle.Checked);Controls.Add(idle);
+  var clicks=new CheckBox{Text="Click feedback / 点击反馈",Checked=context.Pref.ClickFeedback,AutoSize=true,Location=new Point(288,336)};clicks.CheckedChanged+=(a,b)=>context.Change(p=>p.ClickFeedback=clicks.Checked);Controls.Add(clicks);
+  Controls.Add(new Label{Text="Close this window to keep running in the tray.  Ctrl + Alt + F12 exits and restores.\n关闭设置后驻留托盘；按 Ctrl + Alt + F12 退出并恢复鼠标。",AutoSize=true,ForeColor=Color.DimGray,Location=new Point(24,378),Font=new Font("Segoe UI",8.5f)});
+  AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
+ }
+ void RefreshChoices(){
+  int i=0;foreach(Control control in Controls){var button=control as Button;if(button==null||i>=8)continue;button.FlatAppearance.BorderSize=context.Pref.CustomColor==""&&context.Pref.Theme==Themes.Keys[i]?3:0;i++;}
+ }
+}

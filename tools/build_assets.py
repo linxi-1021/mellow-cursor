@@ -1,0 +1,82 @@
+from pathlib import Path
+from PIL import Image,ImageChops,ImageDraw,ImageFont
+import argparse,os,runpy,struct,json
+PALETTES={
+    'rose':('Rose Pink / 玫瑰粉','#dd52a8'),
+    'lavender':('Lavender / 薰衣草','#9775e7'),
+    'ocean':('Ocean Blue / 海洋蓝','#428fe1'),
+    'mint':('Mint Green / 薄荷绿','#38ad96'),
+    'peach':('Peach / 蜜桃橙','#e88b62'),
+    'sunshine':('Sunshine / 日光黄','#c79926'),
+    'coral':('Coral / 珊瑚红','#e76578'),
+    'graphite':('Graphite / 石墨灰','#67728a'),
+}
+def recolor_cur(data,rgb):
+    b=bytearray(data);count=struct.unpack_from('<H',b,4)[0]
+    for i in range(count):
+        off=struct.unpack_from('<I',b,6+i*16+12)[0]
+        size,width,height=struct.unpack_from('<Iii',b,off)
+        assert size==40 and struct.unpack_from('<H',b,off+14)[0]==32
+        start=off+40;end=start+width*(height//2)*4
+        im=Image.frombytes('RGBA',(width,height//2),bytes(b[start:end]),'raw','BGRA')
+        r,g,bl,a=im.split()
+        mask=ImageChops.multiply(ImageChops.subtract(r,g).point(lambda v:255 if v>25 else 0),ImageChops.subtract(bl,g).point(lambda v:255 if v>15 else 0))
+        channels=[]
+        for target in rgb:
+            mixed=g.point(lambda v:round(253+(target-253)*min(1,max(0,(253-v)/171))))
+            shade=r.point(lambda v:round(255*min(1,v/221)))
+            channels.append(ImageChops.multiply(mixed,shade))
+        tinted=Image.merge('RGBA',(*channels,a));im.paste(tinted,(0,0),mask)
+        b[start:end]=im.tobytes('raw','BGRA')
+    return bytes(b)
+def recolor(data,rgb):
+    if data[:4]!=b'RIFF':return recolor_cur(data,rgb)
+    b=bytearray(data)
+    def visit(start,end):
+        while start+8<=end:
+            tag=b[start:start+4];n=struct.unpack_from('<I',b,start+4)[0]
+            if tag==b'LIST':visit(start+12,start+8+n)
+            elif tag==b'icon':b[start+8:start+8+n]=recolor_cur(bytes(b[start+8:start+8+n]),rgb)
+            start+=8+n+(n%2)
+    visit(12,len(b));return bytes(b)
+def main():
+    parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,required=True);args=parser.parse_args()
+    output=args.output.resolve();base=output/'rose';base.mkdir(parents=True,exist_ok=True)
+    os.environ['MELLOW_OUTPUT']=str(base)
+    tools=Path(__file__).resolve().parent
+    runpy.run_path(str(tools/'generate_arrow.py'),run_name='__main__')
+    runpy.run_path(str(tools/'generate_roles.py'),run_name='__main__')
+    for key,(name,hexcolor) in PALETTES.items():
+        folder=output/key;folder.mkdir(exist_ok=True)
+        rgb=tuple(bytes.fromhex(hexcolor[1:]))
+        if key!='rose':
+            for src in list(base.glob('*.cur'))+list(base.glob('*.ani')):(folder/src.name).write_bytes(recolor(src.read_bytes(),rgb))
+        (folder/'theme.json').write_text(json.dumps(dict(id=key,name=name,color=hexcolor,canvas=128,hotspot=[56,56]),ensure_ascii=False,indent=2),encoding='utf-8')
+    (output/'palettes.json').write_text(json.dumps({k:dict(name=v[0],color=v[1]) for k,v in PALETTES.items()},ensure_ascii=False,indent=2),encoding='utf-8')
+    docs=tools.parent/'docs';docs.mkdir(exist_ok=True)
+    # Compact palette swatches are source-controlled for the README.
+    board=Image.new('RGB',(880,248),'#faf7fb');draw=ImageDraw.Draw(board)
+    font=ImageFont.truetype('C:/Windows/Fonts/segoeui.ttf',17)
+    for i,(key,(name,color)) in enumerate(PALETTES.items()):
+        x=18+(i%4)*220;y=14+(i//4)*120
+        draw.rounded_rectangle((x,y,x+202,y+104),radius=15,fill='white',outline='#e9e1e9')
+        draw.ellipse((x+20,y+20,x+60,y+60),fill=color)
+        draw.text((x+20,y+74),name.split(' / ')[0],font=font,fill='#493746')
+    board.save(docs/'palettes.png')
+    icon=Image.new('RGBA',(128,128));mask=__import__('style').arrow_mask();icon=__import__('style').compose(mask).resize((128,128),Image.Resampling.LANCZOS).crop((42,42,90,90)).resize((128,128),Image.Resampling.LANCZOS)
+    icon.save(docs/'mellow.ico',sizes=[(16,16),(32,32),(48,48),(64,64),(128,128)])
+    icon.save(docs/'mellow.png')
+    stateboard=Image.new('RGB',(880,540),'#faf7fb');sd=ImageDraw.Draw(stateboard)
+    states=[('Normal',base/'native-move-0.cur')]+[(r['name'],base/r['file']) for r in json.loads((base/'roles.json').read_text(encoding='utf-8'))]
+    import io
+    for i,(label,path) in enumerate(states):
+        b=path.read_bytes()
+        if b[:4]==b'RIFF':
+            at=b.index(b'icon');length=struct.unpack_from('<I',b,at+4)[0];b=b[at+8:at+8+length]
+        im=Image.open(io.BytesIO(b)).convert('RGBA').crop((24,24,104,104)).resize((120,120),Image.Resampling.LANCZOS)
+        x=16+(i%5)*174;y=10+(i//5)*176
+        sd.rounded_rectangle((x,y,x+160,y+164),radius=16,fill='white',outline='#e9e1e9')
+        stateboard.paste(im,(x+20,y+1),im);sd.text((x+12,y+134),label,font=font,fill='#493746')
+    stateboard.save(docs/'states.png')
+    print('Built',len(PALETTES),'palettes into',output)
+if __name__=='__main__':main()

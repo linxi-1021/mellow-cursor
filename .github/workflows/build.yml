@@ -1,0 +1,27 @@
+name: Build and verify
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - shell: pwsh
+        run: ./package.ps1
+      - run: python tests/verify_assets.py
+      - shell: pwsh
+        run: |
+          $p = Start-Process -FilePath ./build/MellowCursor/MellowCursor.exe -ArgumentList '--validate' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'Native cursor validation failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MellowCursor-Windows
+          path: dist/*
