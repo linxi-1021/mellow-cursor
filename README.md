@@ -8,6 +8,14 @@
 
 ![Eight color palettes](docs/palettes.png)
 
+## 演示视频
+
+[![MellowCursor 动态效果演示](docs/demo.gif)](https://github.com/linxi-1021/mellow-cursor/blob/main/docs/demo.mp4)
+
+[▶ 观看 / 下载 20 秒演示视频（MP4，720p）](docs/demo.mp4)
+
+展示 8 套配色、13 种状态、停留摆动、按压与释放反馈以及三档大小。演示由程序实际使用的 CUR/ANI 资源生成，并放大以便查看。
+
 ## 使用
 
 1. 从 [Releases](https://github.com/linxi-1021/mellow-cursor/releases) 下载 `MellowCursor-v0.1.0-Windows.zip`。
@@ -58,6 +66,8 @@ python tests\verify_assets.py
 ```
 
 已有资源时可用 `build.ps1 -SkipAssets` 仅编译应用。输出分别位于 `build/MellowCursor` 与 `dist`。
+
+安装 FFmpeg 后，运行 `python tools/render_demo.py` 可重新生成演示视频和 README 动态预览。
 
 `tests/runtime_smoke.py --exe <path> --apply` 会临时应用光标并验证配色、尺寸、正常退出与异常恢复；请先退出其他鼠标主题程序。常规资源测试与 CI 不应用鼠标设置。
 

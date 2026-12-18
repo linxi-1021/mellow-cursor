@@ -15,5 +15,5 @@ if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
 Copy-Item -LiteralPath (Join-Path $projectDir 'README.md'),(Join-Path $projectDir 'LICENSE') -Destination $outputDir
 $packageDocs = Join-Path $outputDir 'docs'
 New-Item -ItemType Directory -Path $packageDocs -Force | Out-Null
-Get-ChildItem -LiteralPath (Join-Path $projectDir 'docs') -Filter '*.png' | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $packageDocs }
+Get-ChildItem -LiteralPath (Join-Path $projectDir 'docs') -File | Where-Object { $_.Extension -in '.png','.gif','.mp4' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $packageDocs }
 Write-Output "Built: $outputDir"
