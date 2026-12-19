@@ -62,38 +62,33 @@ def _cursor_frame(path):
         at=b.index(b'icon');length=struct.unpack_from('<I',b,at+4)[0];b=b[at+8:at+8+length]
     return Image.open(io.BytesIO(b)).convert('RGBA').crop((24,24,104,104))
 
-def matrix_image(theme_folders, theme_keys, out_path, palette):
-    cell=86;gap=4;label_w=160;header_h=54
-    cols=len(theme_keys);rows=len(STATE_ROWS)
-    W=label_w+cols*cell+(cols-1)*gap
-    H=header_h+rows*cell+(rows-1)*gap
-    board=Image.new('RGB',(W,H),palette['bg']);d=ImageDraw.Draw(board)
-    f_en=ImageFont.truetype('C:/Windows/Fonts/segoeui.ttf',12)
-    f_en_b=ImageFont.truetype('C:/Windows/Fonts/seguisb.ttf',11)
-    f_zh=ImageFont.truetype('C:/Windows/Fonts/msyh.ttc',12)
-    for c,key in enumerate(theme_keys):
-        cx=label_w+c*(cell+gap)
-        en,zh=PALETTES[key][0].split(' / ')
-        d.rounded_rectangle((cx+10,9,cx+cell-10,27),radius=9,fill=PALETTES[key][1])
-        d.text((cx+cell//2,34),en,font=f_en_b,fill=palette['head_en'],anchor='mm')
-        d.text((cx+cell//2,47),zh,font=f_zh,fill=palette['head_zh'],anchor='mm')
-    d.text((label_w//2,header_h//2-8),'State',font=f_en_b,fill=palette['label_en'],anchor='mm')
-    d.text((label_w//2,header_h//2+9),'状态',font=f_zh,fill=palette['label_zh'],anchor='mm')
-    for r,(en,zh,fname) in enumerate(STATE_ROWS):
-        y=header_h+r*(cell+gap)
-        d.text((label_w-12,y+cell//2-7),en,font=f_en,fill=palette['label_en'],anchor='rm')
-        d.text((label_w-12,y+cell//2+10),zh,font=f_zh,fill=palette['label_zh'],anchor='rm')
-        for c in range(cols):
-            cx=label_w+c*(cell+gap)
-            d.rounded_rectangle((cx,y,cx+cell,y+cell),radius=10,fill=palette['card'],outline=palette['outline'])
-            im=_cursor_frame(theme_folders[c]/fname)
-            inner=cell-22
-            im=im.resize((inner,inner),Image.Resampling.LANCZOS)
-            board.paste(im,(cx+(cell-inner)//2,y+(cell-inner)//2),im)
-    board.save(out_path)
+STATE_SLUGS=['normal','text','hand','busy','background','precision','alt','resize-nwse','resize-nesw','resize-we','resize-ns','move','no']
 
-LIGHT={'bg':'#faf7fb','card':'#ffffff','outline':'#ece4ec','head_en':'#493746','head_zh':'#9a8f9a','label_en':'#493746','label_zh':'#9a8f9a'}
-DARK={'bg':'#15131a','card':'#201d27','outline':'#332e3d','head_en':'#efe9f4','head_zh':'#8a8290','label_en':'#efe9f4','label_zh':'#8a8290'}
+def table_images(theme_folders, theme_keys, docs):
+    tdir=docs/'table';tdir.mkdir(exist_ok=True)
+    short={}
+    for key in theme_keys:
+        en,zh=PALETTES[key][0].split(' / ')
+        short[key]=(en.split()[0],zh)
+        sw=Image.new('RGBA',(16,16),(0,0,0,0))
+        ImageDraw.Draw(sw).ellipse((1,1,15,15),fill=PALETTES[key][1])
+        sw.save(tdir/f'swatch-{key}.png')
+    for c,key in enumerate(theme_keys):
+        for (en,zh,fname),slug in zip(STATE_ROWS,STATE_SLUGS):
+            _cursor_frame(theme_folders[c]/fname).resize((56,56),Image.Resampling.LANCZOS).save(tdir/f'{key}-{slug}.png')
+    L=['<table>','<thead><tr><th align="left">状态 · State</th>']
+    for key in theme_keys:
+        en,zh=short[key]
+        L.append(f'<th align="center"><img src="docs/table/swatch-{key}.png" width="12" alt=""> {en}<br>{zh}</th>')
+    L.append('</tr></thead><tbody>')
+    for (en,zh,fname),slug in zip(STATE_ROWS,STATE_SLUGS):
+        L.append('<tr>')
+        L.append(f'<td><b>{en}</b> · {zh}</td>')
+        for key in theme_keys:
+            L.append(f'<td align="center"><img src="docs/table/{key}-{slug}.png" width="56" alt="{key} {en}"></td>')
+        L.append('</tr>')
+    L.append('</tbody></table>')
+    (docs/'table.html').write_text('\n'.join(L)+'\n',encoding='utf-8')
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,required=True);args=parser.parse_args()
@@ -144,8 +139,6 @@ def main():
         sd.rounded_rectangle((x,y,x+160,y+164),radius=16,fill='white',outline='#e9e1e9')
         stateboard.paste(im,(x+20,y+1),im);sd.text((x+12,y+134),label,font=font,fill='#493746')
     stateboard.save(docs/'states.png')
-    folders=[output/k for k in PALETTES]
-    matrix_image(folders,list(PALETTES.keys()),docs/'matrix.png',LIGHT)
-    matrix_image(folders,list(PALETTES.keys()),docs/'matrix-dark.png',DARK)
+    table_images([output/k for k in PALETTES],list(PALETTES.keys()),docs)
     print('Built',len(PALETTES),'palettes into',output)
 if __name__=='__main__':main()

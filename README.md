@@ -22,13 +22,163 @@
 
 ### 全配色 × 全状态
 
-8 套配色 × 13 种系统光标一览：每一列是一套配色的完整状态，每一行对比同一种状态在 8 种颜色下的样子（随系统主题自动切换明暗）。
+8 套配色 × 13 种系统光标一览（透明底小图拼成表格，自动适配明暗主题）：
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/matrix-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/matrix.png">
-  <img alt="MellowCursor 8 套配色 × 13 种状态一览" src="docs/matrix.png">
-</picture>
+<table>
+<thead><tr><th align="left">状态 · State</th>
+<th align="center"><img src="docs/table/swatch-rose.png" width="12" alt=""> Rose<br>玫瑰粉</th>
+<th align="center"><img src="docs/table/swatch-lavender.png" width="12" alt=""> Lavender<br>薰衣草</th>
+<th align="center"><img src="docs/table/swatch-ocean.png" width="12" alt=""> Ocean<br>海洋蓝</th>
+<th align="center"><img src="docs/table/swatch-mint.png" width="12" alt=""> Mint<br>薄荷绿</th>
+<th align="center"><img src="docs/table/swatch-peach.png" width="12" alt=""> Peach<br>蜜桃橙</th>
+<th align="center"><img src="docs/table/swatch-sunshine.png" width="12" alt=""> Sunshine<br>日光黄</th>
+<th align="center"><img src="docs/table/swatch-coral.png" width="12" alt=""> Coral<br>珊瑚红</th>
+<th align="center"><img src="docs/table/swatch-graphite.png" width="12" alt=""> Graphite<br>石墨灰</th>
+</tr></thead><tbody>
+<tr>
+<td><b>Normal</b> · 普通</td>
+<td align="center"><img src="docs/table/rose-normal.png" width="56" alt="rose Normal"></td>
+<td align="center"><img src="docs/table/lavender-normal.png" width="56" alt="lavender Normal"></td>
+<td align="center"><img src="docs/table/ocean-normal.png" width="56" alt="ocean Normal"></td>
+<td align="center"><img src="docs/table/mint-normal.png" width="56" alt="mint Normal"></td>
+<td align="center"><img src="docs/table/peach-normal.png" width="56" alt="peach Normal"></td>
+<td align="center"><img src="docs/table/sunshine-normal.png" width="56" alt="sunshine Normal"></td>
+<td align="center"><img src="docs/table/coral-normal.png" width="56" alt="coral Normal"></td>
+<td align="center"><img src="docs/table/graphite-normal.png" width="56" alt="graphite Normal"></td>
+</tr>
+<tr>
+<td><b>Text</b> · 文字输入</td>
+<td align="center"><img src="docs/table/rose-text.png" width="56" alt="rose Text"></td>
+<td align="center"><img src="docs/table/lavender-text.png" width="56" alt="lavender Text"></td>
+<td align="center"><img src="docs/table/ocean-text.png" width="56" alt="ocean Text"></td>
+<td align="center"><img src="docs/table/mint-text.png" width="56" alt="mint Text"></td>
+<td align="center"><img src="docs/table/peach-text.png" width="56" alt="peach Text"></td>
+<td align="center"><img src="docs/table/sunshine-text.png" width="56" alt="sunshine Text"></td>
+<td align="center"><img src="docs/table/coral-text.png" width="56" alt="coral Text"></td>
+<td align="center"><img src="docs/table/graphite-text.png" width="56" alt="graphite Text"></td>
+</tr>
+<tr>
+<td><b>Hand</b> · 链接手型</td>
+<td align="center"><img src="docs/table/rose-hand.png" width="56" alt="rose Hand"></td>
+<td align="center"><img src="docs/table/lavender-hand.png" width="56" alt="lavender Hand"></td>
+<td align="center"><img src="docs/table/ocean-hand.png" width="56" alt="ocean Hand"></td>
+<td align="center"><img src="docs/table/mint-hand.png" width="56" alt="mint Hand"></td>
+<td align="center"><img src="docs/table/peach-hand.png" width="56" alt="peach Hand"></td>
+<td align="center"><img src="docs/table/sunshine-hand.png" width="56" alt="sunshine Hand"></td>
+<td align="center"><img src="docs/table/coral-hand.png" width="56" alt="coral Hand"></td>
+<td align="center"><img src="docs/table/graphite-hand.png" width="56" alt="graphite Hand"></td>
+</tr>
+<tr>
+<td><b>Busy</b> · 等待</td>
+<td align="center"><img src="docs/table/rose-busy.png" width="56" alt="rose Busy"></td>
+<td align="center"><img src="docs/table/lavender-busy.png" width="56" alt="lavender Busy"></td>
+<td align="center"><img src="docs/table/ocean-busy.png" width="56" alt="ocean Busy"></td>
+<td align="center"><img src="docs/table/mint-busy.png" width="56" alt="mint Busy"></td>
+<td align="center"><img src="docs/table/peach-busy.png" width="56" alt="peach Busy"></td>
+<td align="center"><img src="docs/table/sunshine-busy.png" width="56" alt="sunshine Busy"></td>
+<td align="center"><img src="docs/table/coral-busy.png" width="56" alt="coral Busy"></td>
+<td align="center"><img src="docs/table/graphite-busy.png" width="56" alt="graphite Busy"></td>
+</tr>
+<tr>
+<td><b>Background</b> · 后台处理</td>
+<td align="center"><img src="docs/table/rose-background.png" width="56" alt="rose Background"></td>
+<td align="center"><img src="docs/table/lavender-background.png" width="56" alt="lavender Background"></td>
+<td align="center"><img src="docs/table/ocean-background.png" width="56" alt="ocean Background"></td>
+<td align="center"><img src="docs/table/mint-background.png" width="56" alt="mint Background"></td>
+<td align="center"><img src="docs/table/peach-background.png" width="56" alt="peach Background"></td>
+<td align="center"><img src="docs/table/sunshine-background.png" width="56" alt="sunshine Background"></td>
+<td align="center"><img src="docs/table/coral-background.png" width="56" alt="coral Background"></td>
+<td align="center"><img src="docs/table/graphite-background.png" width="56" alt="graphite Background"></td>
+</tr>
+<tr>
+<td><b>Precision</b> · 精确选择</td>
+<td align="center"><img src="docs/table/rose-precision.png" width="56" alt="rose Precision"></td>
+<td align="center"><img src="docs/table/lavender-precision.png" width="56" alt="lavender Precision"></td>
+<td align="center"><img src="docs/table/ocean-precision.png" width="56" alt="ocean Precision"></td>
+<td align="center"><img src="docs/table/mint-precision.png" width="56" alt="mint Precision"></td>
+<td align="center"><img src="docs/table/peach-precision.png" width="56" alt="peach Precision"></td>
+<td align="center"><img src="docs/table/sunshine-precision.png" width="56" alt="sunshine Precision"></td>
+<td align="center"><img src="docs/table/coral-precision.png" width="56" alt="coral Precision"></td>
+<td align="center"><img src="docs/table/graphite-precision.png" width="56" alt="graphite Precision"></td>
+</tr>
+<tr>
+<td><b>Alt select</b> · 候选选择</td>
+<td align="center"><img src="docs/table/rose-alt.png" width="56" alt="rose Alt select"></td>
+<td align="center"><img src="docs/table/lavender-alt.png" width="56" alt="lavender Alt select"></td>
+<td align="center"><img src="docs/table/ocean-alt.png" width="56" alt="ocean Alt select"></td>
+<td align="center"><img src="docs/table/mint-alt.png" width="56" alt="mint Alt select"></td>
+<td align="center"><img src="docs/table/peach-alt.png" width="56" alt="peach Alt select"></td>
+<td align="center"><img src="docs/table/sunshine-alt.png" width="56" alt="sunshine Alt select"></td>
+<td align="center"><img src="docs/table/coral-alt.png" width="56" alt="coral Alt select"></td>
+<td align="center"><img src="docs/table/graphite-alt.png" width="56" alt="graphite Alt select"></td>
+</tr>
+<tr>
+<td><b>Resize NW-SE</b> · 缩放 斜向</td>
+<td align="center"><img src="docs/table/rose-resize-nwse.png" width="56" alt="rose Resize NW-SE"></td>
+<td align="center"><img src="docs/table/lavender-resize-nwse.png" width="56" alt="lavender Resize NW-SE"></td>
+<td align="center"><img src="docs/table/ocean-resize-nwse.png" width="56" alt="ocean Resize NW-SE"></td>
+<td align="center"><img src="docs/table/mint-resize-nwse.png" width="56" alt="mint Resize NW-SE"></td>
+<td align="center"><img src="docs/table/peach-resize-nwse.png" width="56" alt="peach Resize NW-SE"></td>
+<td align="center"><img src="docs/table/sunshine-resize-nwse.png" width="56" alt="sunshine Resize NW-SE"></td>
+<td align="center"><img src="docs/table/coral-resize-nwse.png" width="56" alt="coral Resize NW-SE"></td>
+<td align="center"><img src="docs/table/graphite-resize-nwse.png" width="56" alt="graphite Resize NW-SE"></td>
+</tr>
+<tr>
+<td><b>Resize NE-SW</b> · 缩放 反斜</td>
+<td align="center"><img src="docs/table/rose-resize-nesw.png" width="56" alt="rose Resize NE-SW"></td>
+<td align="center"><img src="docs/table/lavender-resize-nesw.png" width="56" alt="lavender Resize NE-SW"></td>
+<td align="center"><img src="docs/table/ocean-resize-nesw.png" width="56" alt="ocean Resize NE-SW"></td>
+<td align="center"><img src="docs/table/mint-resize-nesw.png" width="56" alt="mint Resize NE-SW"></td>
+<td align="center"><img src="docs/table/peach-resize-nesw.png" width="56" alt="peach Resize NE-SW"></td>
+<td align="center"><img src="docs/table/sunshine-resize-nesw.png" width="56" alt="sunshine Resize NE-SW"></td>
+<td align="center"><img src="docs/table/coral-resize-nesw.png" width="56" alt="coral Resize NE-SW"></td>
+<td align="center"><img src="docs/table/graphite-resize-nesw.png" width="56" alt="graphite Resize NE-SW"></td>
+</tr>
+<tr>
+<td><b>Resize Left-Right</b> · 缩放 左右</td>
+<td align="center"><img src="docs/table/rose-resize-we.png" width="56" alt="rose Resize Left-Right"></td>
+<td align="center"><img src="docs/table/lavender-resize-we.png" width="56" alt="lavender Resize Left-Right"></td>
+<td align="center"><img src="docs/table/ocean-resize-we.png" width="56" alt="ocean Resize Left-Right"></td>
+<td align="center"><img src="docs/table/mint-resize-we.png" width="56" alt="mint Resize Left-Right"></td>
+<td align="center"><img src="docs/table/peach-resize-we.png" width="56" alt="peach Resize Left-Right"></td>
+<td align="center"><img src="docs/table/sunshine-resize-we.png" width="56" alt="sunshine Resize Left-Right"></td>
+<td align="center"><img src="docs/table/coral-resize-we.png" width="56" alt="coral Resize Left-Right"></td>
+<td align="center"><img src="docs/table/graphite-resize-we.png" width="56" alt="graphite Resize Left-Right"></td>
+</tr>
+<tr>
+<td><b>Resize Up-Down</b> · 缩放 上下</td>
+<td align="center"><img src="docs/table/rose-resize-ns.png" width="56" alt="rose Resize Up-Down"></td>
+<td align="center"><img src="docs/table/lavender-resize-ns.png" width="56" alt="lavender Resize Up-Down"></td>
+<td align="center"><img src="docs/table/ocean-resize-ns.png" width="56" alt="ocean Resize Up-Down"></td>
+<td align="center"><img src="docs/table/mint-resize-ns.png" width="56" alt="mint Resize Up-Down"></td>
+<td align="center"><img src="docs/table/peach-resize-ns.png" width="56" alt="peach Resize Up-Down"></td>
+<td align="center"><img src="docs/table/sunshine-resize-ns.png" width="56" alt="sunshine Resize Up-Down"></td>
+<td align="center"><img src="docs/table/coral-resize-ns.png" width="56" alt="coral Resize Up-Down"></td>
+<td align="center"><img src="docs/table/graphite-resize-ns.png" width="56" alt="graphite Resize Up-Down"></td>
+</tr>
+<tr>
+<td><b>Move</b> · 移动</td>
+<td align="center"><img src="docs/table/rose-move.png" width="56" alt="rose Move"></td>
+<td align="center"><img src="docs/table/lavender-move.png" width="56" alt="lavender Move"></td>
+<td align="center"><img src="docs/table/ocean-move.png" width="56" alt="ocean Move"></td>
+<td align="center"><img src="docs/table/mint-move.png" width="56" alt="mint Move"></td>
+<td align="center"><img src="docs/table/peach-move.png" width="56" alt="peach Move"></td>
+<td align="center"><img src="docs/table/sunshine-move.png" width="56" alt="sunshine Move"></td>
+<td align="center"><img src="docs/table/coral-move.png" width="56" alt="coral Move"></td>
+<td align="center"><img src="docs/table/graphite-move.png" width="56" alt="graphite Move"></td>
+</tr>
+<tr>
+<td><b>Unavailable</b> · 禁止</td>
+<td align="center"><img src="docs/table/rose-no.png" width="56" alt="rose Unavailable"></td>
+<td align="center"><img src="docs/table/lavender-no.png" width="56" alt="lavender Unavailable"></td>
+<td align="center"><img src="docs/table/ocean-no.png" width="56" alt="ocean Unavailable"></td>
+<td align="center"><img src="docs/table/mint-no.png" width="56" alt="mint Unavailable"></td>
+<td align="center"><img src="docs/table/peach-no.png" width="56" alt="peach Unavailable"></td>
+<td align="center"><img src="docs/table/sunshine-no.png" width="56" alt="sunshine Unavailable"></td>
+<td align="center"><img src="docs/table/coral-no.png" width="56" alt="coral Unavailable"></td>
+<td align="center"><img src="docs/table/graphite-no.png" width="56" alt="graphite Unavailable"></td>
+</tr>
+</tbody></table>
 
 ![八套配色](docs/palettes.png)
 
