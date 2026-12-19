@@ -29,13 +29,15 @@ def arrow_mask(angle=0,pressed=False):
     return mask
 _fog=Image.new('L',(N*S,N*S));ImageDraw.Draw(_fog).ellipse((33*S,33*S,79*S,79*S),fill=14)
 _fog=_fog.filter(ImageFilter.GaussianBlur(9*S))
-def compose(mask):
+def compose(mask, fog=True):
     # Two logical pixels of white, softened at supersampling resolution.
     # All roles share this treatment, including arrow + busy-ring composites.
     outline=mask.filter(ImageFilter.MaxFilter(4*S+1)).filter(ImageFilter.GaussianBlur(.25*S))
     shadow=Image.new('L',mask.size);shadow.paste(outline,(0,3))
     shadow=shadow.filter(ImageFilter.GaussianBlur(1.5*S)).point(lambda v:round(v*.16))
     im=Image.new('RGBA',mask.size)
-    for color,alpha in [(PINK,_fog),((39,29,38),shadow),(WHITE,outline),(PINK,mask)]:
+    layers=[(PINK,_fog)] if fog else []
+    layers+=[((39,29,38),shadow),(WHITE,outline),(PINK,mask)]
+    for color,alpha in layers:
         layer=Image.new('RGBA',mask.size,color+(0,));layer.putalpha(alpha);im.alpha_composite(layer)
     return im
