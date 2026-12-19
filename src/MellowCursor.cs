@@ -196,9 +196,10 @@ static class Program {
     using(var reload=new EventWaitHandle(false,EventResetMode.ManualReset,ReloadName))
     using(var show=new EventWaitHandle(false,EventResetMode.ManualReset,ShowName))
     using(var context=new CursorContext(pref,stop,reload,show,!quiet)){Application.Run(context);}
+    File.WriteAllText(Clean,"restored");
     return 0;
    }catch(Exception e){Log(e);if(!quiet)MessageBox.Show(e.Message,"MellowCursor",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}
-   finally{if(first){Native.Restore();File.WriteAllText(Clean,"restored");}}
+   finally{if(first){Native.Restore();}}
   }
  }
  internal static bool Signal(string name){try{using(var e=EventWaitHandle.OpenExisting(name))e.Set();return true;}catch(WaitHandleCannotBeOpenedException){return false;}}
