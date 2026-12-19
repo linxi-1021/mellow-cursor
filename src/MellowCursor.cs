@@ -51,7 +51,8 @@ class Preferences {
  public bool IdleAnimation=true;
  public bool ClickFeedback=true;
  public bool KeepApplied=true;
- public int Pixels {get{return Size=="small"?96:Size=="large"?160:128;}}
+ public bool AssistantMode=false;
+ public int Pixels {get{return AssistantMode?(Size=="small"?76:Size=="large"?112:92):(Size=="small"?96:Size=="large"?160:128);}}
  public static readonly string Data=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MellowCursor");
  static string FilePath {get{return Path.Combine(Data,"settings.json");}}
  public static Preferences Load(){
@@ -102,6 +103,7 @@ static class Themes {
  internal static readonly string[] Files={"role-text.cur","role-busy.ani","role-cross.cur","role-up.cur","role-size-nwse.cur","role-size-nesw.cur","role-size-we.cur","role-size-ns.cur","role-move.cur","role-no.cur","role-hand.cur","role-working.ani"};
  internal static string Base {get{return Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"themes");}}
  internal static string Folder(Preferences p){
+  if(p.AssistantMode)return Path.Combine(Base,"assistant");
   if(p.CustomColor=="")return Path.Combine(Base,p.Theme);
   var color=ColorTranslator.FromHtml(p.CustomColor);
   string cache=Path.Combine(Preferences.Data,"themes-v0.1.3",color.R.ToString("x2")+color.G.ToString("x2")+color.B.ToString("x2"));
@@ -144,6 +146,7 @@ static class Themes {
   }
  }
  internal static void Validate(){
+  var assistant=Native.Read(Path.Combine(Base,"assistant","assistant.cur"),92);Native.DestroyCursor(assistant);
   foreach(string theme in Keys){string folder=Path.Combine(Base,theme);foreach(string file in Files){var h=Native.Read(Path.Combine(folder,file),128);Native.DestroyCursor(h);}
    foreach(string name in new[]{"native-move-0.cur","native-idle.ani","native-pressed.cur","native-click.ani","role-hand-pressed.cur","role-hand-click.ani"}){var h=Native.Read(Path.Combine(folder,name),128);Native.DestroyCursor(h);}
   }
@@ -163,7 +166,7 @@ static class Program {
   if(args.Length>0&&args[0]=="--stop"){if(!Signal(StopName))Native.Restore();return 0;}
   Native.SetProcessDpiAwarenessContext(new IntPtr(-4));
   if(args.Length>0&&args[0]=="--validate"){
-   try{Themes.Validate();File.WriteAllText(Path.Combine(Preferences.Data,"validation.txt"),"PASS: 8 palettes, 18 cursor resources each");return 0;}catch(Exception e){Log(e);return 1;}
+   try{Themes.Validate();File.WriteAllText(Path.Combine(Preferences.Data,"validation.txt"),"PASS: 8 palettes plus assistant static candidate");return 0;}catch(Exception e){Log(e);return 1;}
   }
   if(args.Length>0&&args[0]=="--recolor-test"){
    try{Color color=ColorTranslator.FromHtml(args[1]);byte[] b=File.ReadAllBytes(args[2]);Themes.Recolor(b,color);File.WriteAllBytes(args[3],b);return 0;}catch(Exception e){Log(e);return 1;}
@@ -172,8 +175,9 @@ static class Program {
    Preferences pref=Preferences.Load();bool changed=false,quiet=false;
    try{
     for(int i=0;i<args.Length;i++)switch(args[i]){
-     case "--theme":string key=args[++i];if(Array.IndexOf(Themes.Keys,key)<0)throw new ArgumentException("Unknown theme: "+key);pref.Theme=key;pref.CustomColor="";changed=true;break;
-     case "--color":pref.CustomColor=ColorTranslator.ToHtml(ColorTranslator.FromHtml(args[++i]));changed=true;break;
+     case "--theme":string key=args[++i];if(Array.IndexOf(Themes.Keys,key)<0)throw new ArgumentException("Unknown theme: "+key);pref.Theme=key;pref.CustomColor="";pref.AssistantMode=false;changed=true;break;
+     case "--assistant":pref.AssistantMode=true;pref.CustomColor="";changed=true;break;
+     case "--color":pref.CustomColor=ColorTranslator.ToHtml(ColorTranslator.FromHtml(args[++i]));pref.AssistantMode=false;changed=true;break;
      case "--size":string size=args[++i];if(size!="small"&&size!="medium"&&size!="large")throw new ArgumentException("Unknown size: "+size);pref.Size=size;changed=true;break;
      case "--no-idle":pref.IdleAnimation=false;changed=true;break;
      case "--no-click":pref.ClickFeedback=false;changed=true;break;
@@ -225,6 +229,11 @@ class CursorContext:ApplicationContext {
  internal void Change(Action<Preferences> update){update(pref);pref.Save();ApplyTheme();if(suspended)HideCursors();}
  void ApplyTheme(){
   folder=Themes.Folder(pref);
+  if(pref.AssistantMode){
+   var candidate=Native.Read(Path.Combine(folder,"assistant.cur"),pref.Pixels);Native.DestroyCursor(candidate);
+   foreach(uint role in Themes.Roles)SetRole("assistant.cur",role);
+   current="";handCurrent="assistant.cur";hand=Native.LoadCursor(IntPtr.Zero,new IntPtr(32649));SetArrow("assistant.cur");moved=clock.Elapsed.TotalSeconds;return;
+  }
   // Validate a complete theme before changing any system role.
   foreach(string file in Themes.Files){var h=Native.Read(Path.Combine(folder,file),pref.Pixels);Native.DestroyCursor(h);}
   foreach(string file in new[]{"native-move-0.cur","native-pressed.cur","native-idle.ani","native-click.ani","role-hand-pressed.cur","role-hand-click.ani"}){var h=Native.Read(Path.Combine(folder,file),pref.Pixels);Native.DestroyCursor(h);}
@@ -246,7 +255,7 @@ class CursorContext:ApplicationContext {
   var arrow=Native.Blank();if(arrow!=IntPtr.Zero&&!Native.SetSystemCursor(arrow,32512))Native.DestroyCursor(arrow);
   current="";handCurrent="";
  }
- void WriteHealth(){File.WriteAllText(Path.Combine(Preferences.Data,"health.json"),new JavaScriptSerializer().Serialize(new {pid=Process.GetCurrentProcess().Id,theme=pref.CustomColor==""?pref.Theme:pref.CustomColor,size=pref.Size,backend="native-system-cursor",polls=polls,switches=switches,keepApplied=pref.KeepApplied,repairs=repairs,suspended=suspended}));}
+ void WriteHealth(){File.WriteAllText(Path.Combine(Preferences.Data,"health.json"),new JavaScriptSerializer().Serialize(new {pid=Process.GetCurrentProcess().Id,theme=pref.AssistantMode?"assistant":pref.CustomColor==""?pref.Theme:pref.CustomColor,pixels=pref.Pixels,size=pref.Size,backend="native-system-cursor",polls=polls,switches=switches,keepApplied=pref.KeepApplied,repairs=repairs,suspended=suspended}));}
  void Tick(){
   if(stop.WaitOne(0)||((Native.GetAsyncKeyState(0x11)&0x8000)!=0&&(Native.GetAsyncKeyState(0x12)&0x8000)!=0&&(Native.GetAsyncKeyState(0x7B)&0x8000)!=0)){ExitThread();return;}
   if(reload.WaitOne(0)){reload.Reset();pref=Preferences.Load();ApplyTheme();if(suspended)HideCursors();if(settings!=null&&!settings.IsDisposed)settings.Close();}
@@ -259,10 +268,10 @@ class CursorContext:ApplicationContext {
   bool down=(Native.GetAsyncKeyState(1)&0x8000)!=0;
   var info=new Native.CursorInfo();info.Size=Marshal.SizeOf(typeof(Native.CursorInfo));Native.GetCursorInfo(ref info);
   bool handDown=down&&info.Cursor==hand;if(handBefore&&!down)handUntil=now+.22;handBefore=handDown;
-  string handFile=pref.ClickFeedback?(handDown?"role-hand-pressed.cur":now<handUntil?"role-hand-click.ani":"role-hand.cur"):"role-hand.cur";
+  string handFile=pref.AssistantMode?"assistant.cur":pref.ClickFeedback?(handDown?"role-hand-pressed.cur":now<handUntil?"role-hand-click.ani":"role-hand.cur"):"role-hand.cur";
   if(handFile!=handCurrent){SetRole(handFile,32649);handCurrent=handFile;}
   if(downBefore&&!down)clickUntil=now+.2;downBefore=down;
-  SetArrow(pref.ClickFeedback&&down?"native-pressed.cur":pref.ClickFeedback&&now<clickUntil?"native-click.ani":pref.IdleAnimation&&now-moved>.35?"native-idle.ani":"native-move-0.cur");
+  SetArrow(pref.AssistantMode?"assistant.cur":pref.ClickFeedback&&down?"native-pressed.cur":pref.ClickFeedback&&now<clickUntil?"native-click.ani":pref.IdleAnimation&&now-moved>.35?"native-idle.ani":"native-move-0.cur");
   if(pref.KeepApplied&&now-checkedAt>2){checkedAt=now;bool reset=false;foreach(var item in expected)if(Native.Fingerprint(item.Key)!=item.Value){reset=true;break;}if(reset){ApplyTheme();repairs++;}}
   if(++polls%300==0)WriteHealth();
  }
@@ -273,26 +282,31 @@ class CursorContext:ApplicationContext {
 class SettingsWindow:Form {
  readonly CursorContext context;
  internal SettingsWindow(CursorContext c){
-  context=c;Text="MellowCursor";ClientSize=new Size(570,470);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;BackColor=Color.FromArgb(250,248,251);Font=new Font("Segoe UI",10);
+  context=c;Text="MellowCursor";ClientSize=new Size(570,520);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;BackColor=Color.FromArgb(250,248,251);Font=new Font("Segoe UI",10);
   var title=new Label{Text="MellowCursor",Font=new Font("Segoe UI",23,FontStyle.Bold),AutoSize=true,Location=new Point(24,18)};Controls.Add(title);
   Controls.Add(new Label{Text="Soft colors. Native motion.  /  柔和配色，原生跟随",AutoSize=true,ForeColor=Color.DimGray,Location=new Point(27,67)});
   for(int i=0;i<Themes.Keys.Length;i++){
    int index=i;var button=new Button{Text=Themes.Names[i],Location=new Point(24+(i%2)*264,107+(i/2)*43),Size=new Size(255,35),FlatStyle=FlatStyle.Flat,BackColor=ColorTranslator.FromHtml(Themes.Colors[i]),ForeColor=Color.White};
    button.FlatAppearance.BorderSize=context.Pref.CustomColor==""&&context.Pref.Theme==Themes.Keys[i]?3:0;
-   button.Click+=(a,b)=>{context.Change(p=>{p.Theme=Themes.Keys[index];p.CustomColor="";});RefreshChoices();};Controls.Add(button);
+   button.Click+=(a,b)=>{context.Change(p=>{p.Theme=Themes.Keys[index];p.CustomColor="";p.AssistantMode=false;});RefreshChoices();};Controls.Add(button);
   }
   var custom=new Button{Text="Custom color / 自定义颜色…",Location=new Point(24,286),Size=new Size(255,33)};custom.Click+=(a,b)=>{
-   using(var dialog=new ColorDialog{FullOpen=true,Color=ColorTranslator.FromHtml(context.Pref.CustomColor==""?Themes.Colors[Array.IndexOf(Themes.Keys,context.Pref.Theme)]:context.Pref.CustomColor)})if(dialog.ShowDialog()==DialogResult.OK){context.Change(p=>p.CustomColor=ColorTranslator.ToHtml(dialog.Color));RefreshChoices();}
+   using(var dialog=new ColorDialog{FullOpen=true,Color=ColorTranslator.FromHtml(context.Pref.CustomColor==""?Themes.Colors[Array.IndexOf(Themes.Keys,context.Pref.Theme)]:context.Pref.CustomColor)})if(dialog.ShowDialog()==DialogResult.OK){context.Change(p=>{p.CustomColor=ColorTranslator.ToHtml(dialog.Color);p.AssistantMode=false;});RefreshChoices();}
   };Controls.Add(custom);
   var sizes=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(288,290),Width=255};sizes.Items.AddRange(new object[]{"Small / 小","Medium / 中","Large / 大"});sizes.SelectedIndex=context.Pref.Size=="small"?0:context.Pref.Size=="large"?2:1;sizes.SelectedIndexChanged+=(a,b)=>context.Change(p=>p.Size=new[]{"small","medium","large"}[sizes.SelectedIndex]);Controls.Add(sizes);
-  var idle=new CheckBox{Text="Idle sway / 停留摆动",Checked=context.Pref.IdleAnimation,AutoSize=true,Location=new Point(24,336)};idle.CheckedChanged+=(a,b)=>context.Change(p=>p.IdleAnimation=idle.Checked);Controls.Add(idle);
-  var clicks=new CheckBox{Text="Click feedback / 点击反馈",Checked=context.Pref.ClickFeedback,AutoSize=true,Location=new Point(288,336)};clicks.CheckedChanged+=(a,b)=>context.Change(p=>p.ClickFeedback=clicks.Checked);Controls.Add(clicks);
+  var idle=new CheckBox{Name="idle",Text="Idle sway / 停留摆动",Checked=context.Pref.IdleAnimation,AutoSize=true,Location=new Point(24,336)};idle.CheckedChanged+=(a,b)=>context.Change(p=>p.IdleAnimation=idle.Checked);Controls.Add(idle);
+  var clicks=new CheckBox{Name="clicks",Text="Click feedback / 点击反馈",Checked=context.Pref.ClickFeedback,AutoSize=true,Location=new Point(288,336)};clicks.CheckedChanged+=(a,b)=>context.Change(p=>p.ClickFeedback=clicks.Checked);Controls.Add(clicks);
   var startup=new CheckBox{Text="Start with Windows / 登录自启动",Checked=Startup.Enabled,AutoSize=true,Location=new Point(24,378)};bool updatingStartup=false;startup.CheckedChanged+=(a,b)=>{if(updatingStartup)return;try{Startup.Set(startup.Checked);}catch(Exception error){Program.Log(error);updatingStartup=true;startup.Checked=Startup.Enabled;updatingStartup=false;MessageBox.Show(this,"Windows denied access to the Startup folder. The cursor theme can keep running.\nWindows 拒绝写入启动文件夹；光标主题仍继续运行。请使用有权限的账户配置登录启动。","MellowCursor",MessageBoxButtons.OK,MessageBoxIcon.Information);}};Controls.Add(startup);
   var keep=new CheckBox{Text="Keep applied / 持续保持",Checked=context.Pref.KeepApplied,AutoSize=true,Location=new Point(310,378)};keep.CheckedChanged+=(a,b)=>context.Change(p=>p.KeepApplied=keep.Checked);Controls.Add(keep);
-  Controls.Add(new Label{Text="Close this window to keep running in the tray.  Ctrl + Alt + F12 exits and restores.\n关闭设置后驻留托盘；按 Ctrl + Alt + F12 退出并恢复鼠标。",AutoSize=true,ForeColor=Color.DimGray,Location=new Point(24,422),Font=new Font("Segoe UI",8.5f)});
+  Controls.Add(new Label{Text="Close this window to keep running in the tray.  Ctrl + Alt + F12 exits and restores.\n关闭设置后驻留托盘；按 Ctrl + Alt + F12 退出并恢复鼠标。",AutoSize=true,ForeColor=Color.DimGray,Location=new Point(24,470),Font=new Font("Segoe UI",8.5f)});
+  var assistantMode=new CheckBox{Name="assistant",Text="Windows assistant / Windows 助手（静态候选）",Checked=context.Pref.AssistantMode,AutoSize=true,Location=new Point(24,418)};
+  assistantMode.CheckedChanged+=(a,b)=>{if(assistantMode.Checked!=context.Pref.AssistantMode)context.Change(p=>p.AssistantMode=assistantMode.Checked);RefreshChoices();};Controls.Add(assistantMode);
+  Controls.Add(new Label{Text="Candidate: unified arrow; size and hotspot are estimated. / 统一箭头；尺寸、热点为估计值。",AutoSize=true,ForeColor=Color.DimGray,Location=new Point(24,446),Font=new Font("Segoe UI",8f)});
+  RefreshChoices();
   AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
  }
  void RefreshChoices(){
-  int i=0;foreach(Control control in Controls){var button=control as Button;if(button==null||i>=8)continue;button.FlatAppearance.BorderSize=context.Pref.CustomColor==""&&context.Pref.Theme==Themes.Keys[i]?3:0;i++;}
+  int i=0;foreach(Control control in Controls){var button=control as Button;if(button==null||i>=8)continue;button.FlatAppearance.BorderSize=(!context.Pref.AssistantMode&&context.Pref.CustomColor==""&&context.Pref.Theme==Themes.Keys[i])?3:0;i++;}
+  foreach(Control control in Controls){if(control.Name=="idle"||control.Name=="clicks")control.Enabled=!context.Pref.AssistantMode;if(control.Name=="assistant")((CheckBox)control).Checked=context.Pref.AssistantMode;}
  }
 }

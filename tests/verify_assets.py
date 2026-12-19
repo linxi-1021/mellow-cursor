@@ -40,5 +40,12 @@ def main():
         assert sum(1 for p in im.getdata() if p[:3]==rgb and p[3]>230)>10,(key,rgb)
         # Different states must remain distinguishable after recoloring.
         assert len(set((folder/r['file']).read_bytes() for r in roles))==12
-    print('PASS:',len(palettes),'palettes;',total,'CUR/ANI resources; frame structure, color, alpha, hotspot and distinct states')
+    assistant=THEMES/'assistant'/'assistant.cur'
+    data=assistant.read_bytes()
+    assert struct.unpack_from('<HH',data,10)==(25,24)
+    image=Image.open(io.BytesIO(data)).convert('RGBA')
+    source=Image.open(ROOT/'assets'/'assistant'/'assistant.png').convert('RGBA')
+    assert image.size==(64,64) and image.tobytes()==source.tobytes()
+    assert image.getpixel((0,0))[3]==0
+    print('PASS:',len(palettes),'palettes;',total,'CUR/ANI resources; plus assistant candidate RGBA and hotspot')
 if __name__=='__main__':main()

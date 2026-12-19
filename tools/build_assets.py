@@ -1,6 +1,6 @@
 from pathlib import Path
 from PIL import Image,ImageChops,ImageDraw,ImageFont
-import argparse,os,runpy,struct,json
+import argparse,os,runpy,struct,json,shutil
 PALETTES={
     'rose':('Rose Pink / 玫瑰粉','#dd52a8'),
     'lavender':('Lavender / 薰衣草','#9775e7'),
@@ -42,6 +42,7 @@ def recolor(data,rgb):
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--output',type=Path,required=True);args=parser.parse_args()
     output=args.output.resolve();base=output/'rose';base.mkdir(parents=True,exist_ok=True)
+    shutil.copytree(Path(__file__).resolve().parents[1]/'assets'/'assistant',output/'assistant',dirs_exist_ok=True)
     os.environ['MELLOW_OUTPUT']=str(base)
     tools=Path(__file__).resolve().parent
     runpy.run_path(str(tools/'generate_arrow.py'),run_name='__main__')

@@ -1,0 +1,20 @@
+{
+  "id": "assistant",
+  "candidate": true,
+  "source_canvas": [
+    64,
+    64
+  ],
+  "source_hotspot": [
+    25,
+    24
+  ],
+  "native_sizes": [
+    76,
+    92,
+    112
+  ],
+  "default_size_reason": "Estimate from provided 2000px desktop screenshot vs reported 1646 CSS px screen at DPR 1.75; not exact calibration.",
+  "mode": "All 13 system roles use the same static arrow; no animations.",
+  "exact_equivalence_verified": false
+}

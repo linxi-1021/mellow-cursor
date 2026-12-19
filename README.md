@@ -20,7 +20,7 @@
 
 ## 使用
 
-1. 从 [Releases](https://github.com/linxi-1021/mellow-cursor/releases) 下载 `MellowCursor-v0.1.3-Windows.zip`。
+1. 从 [Releases](https://github.com/linxi-1021/mellow-cursor/releases) 下载 `MellowCursor-v0.1.4-Windows.zip`。
 2. **完整解压**，双击 `MellowCursor.exe`，选择配色即可。
 3. 关闭设置窗口后继续在托盘运行；双击托盘图标可重新打开设置。
 4. 按 **Ctrl + Alt + F12**，或选择托盘菜单中的“退出并恢复”，恢复 Windows 原有光标方案。
@@ -29,6 +29,18 @@
 若 Windows 拒绝写入当前用户的启动文件夹，自启动不会启用，主题仍可继续运行；需要有权限的账户创建启动快捷方式。
 
 运行要求：Windows 10/11、.NET Framework 4.8。便携包无需 Python、无需管理员权限，不发送网络请求。登录自启动默认不写入，需要通过设置或命令行启用。
+
+## Windows 助手静态箭头（候选）
+
+v0.1.4 可在设置中勾选 **Windows assistant / Windows 助手（静态候选）**，或运行 `MellowCursor.exe --assistant --quiet`，使用基于本机 Windows 参考截图拟合的黑色圆角箭头、浅色描边和紧凑阴影。
+
+![Windows assistant static candidate](docs/assistant-candidate.png)
+
+此模式将 13 个系统角色统一为同一静态箭头，文字、链接上也保持箭头，不播放停留或点击动画。它不再用 I 形、小手、等待环或方向箭头表达对应状态；未采集角色的统一映射是产品设置，不是已验证的助手状态行为。选回任一配色即可恢复原有状态造型和动画。
+
+这是候选复刻，**并未确认与助手完全一致**：v4 在限定 8-bit 合成模型下黑白拟合零差异，中灰拟合仍有 36 个像素相差 1 灰度级；中灰已参与优化。原始物理尺寸、原生热点、透明度及完整状态仍未完全验证。默认大小按采集信息估算，三档原生画布为 76/92/112 像素；源热点为 64×64 截图画布中的估计点 (25,24)，随原生加载尺寸缩放。详细来源和限制见 [资源说明](assets/assistant/README.md)。
+
+上方实录视频展示的是原配色模式，不是新助手模式。仓库不包含用户的完整桌面截图、点击日志或录屏。
 
 ## 功能
 
@@ -49,6 +61,7 @@
 
 ```powershell
 .\MellowCursor.exe --theme lavender
+.\MellowCursor.exe --assistant --quiet
 .\MellowCursor.exe --theme mint --size large
 .\MellowCursor.exe --color "#45aabb"
 .\MellowCursor.exe --no-idle --no-click
@@ -61,6 +74,8 @@
 ```
 
 配色名称：`rose`, `lavender`, `ocean`, `mint`, `peach`, `sunshine`, `coral`, `graphite`。程序运行时再次传入选项，会更新现有实例。
+
+`--assistant` 启用静态助手候选；`--theme` 或 `--color` 会退出助手模式。登录自启动会读取上次保存的模式。
 
 设置与自定义配色缓存保存在 `%LOCALAPPDATA%\MellowCursor`，不会修改系统注册表中的光标方案。运行时 `--validate` 只验证资源加载，不应用光标。特殊应用自行绘制的光标可能不使用这些系统角色。Windows 安全桌面、独占全屏和远程桌面未验证。
 
