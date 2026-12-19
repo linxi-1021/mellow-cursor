@@ -51,7 +51,7 @@ class DesktopDemo:Form {
   if(next!=stage){
    if(held)Click(false);stage=next;stageStart=t;
    foreach(var p in cards)p.BackColor=Color.White;
-   if(stage==0){status.Text="Normal pointer · move, then pause for the idle sway";var p=PointToScreen(new Point(450,205));SetCursorPos(p.X,p.Y);}
+   if(stage==0){status.Text="Normal pointer · move, then hold still";var p=PointToScreen(new Point(450,205));SetCursorPos(p.X,p.Y);}
    else if(stage==1){status.Text="Text input · select text with the real mouse";MoveTo(text,-180);}
    else if(stage==2){status.Text="Link / button · press and release feedback";MoveTo(action);}
    else if(stage>=3&&stage<16){int i=stage-3;cards[i].BackColor=Color.FromArgb(250,229,244);status.Text=(i+1)+" / 13   "+names[i];MoveTo(cards[i]);}
