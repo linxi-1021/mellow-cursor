@@ -20,9 +20,19 @@
 
 ## 预览
 
+### 全配色 × 全状态
+
+8 套配色 × 13 种系统光标一览：每一列是一套配色的完整状态，每一行对比同一种状态在 8 种颜色下的样子（随系统主题自动切换明暗）。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/matrix-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/matrix.png">
+  <img alt="MellowCursor 8 套配色 × 13 种状态一览" src="docs/matrix.png">
+</picture>
+
 ![八套配色](docs/palettes.png)
 
-![13 种系统状态](docs/states.png)
+![13 种系统状态（玫瑰粉默认配色，放大细节）](docs/states.png)
 
 ### 实机演示
 
