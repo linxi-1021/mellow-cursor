@@ -39,6 +39,8 @@ static class Native {
  [DllImport("user32.dll")] internal static extern bool DestroyCursor(IntPtr cursor);
  [DllImport("user32.dll")] internal static extern bool SystemParametersInfo(uint a,uint b,IntPtr c,uint d);
  internal static void Restore(){SystemParametersInfo(0x57,0,IntPtr.Zero,0);}
+ [DllImport("user32.dll")] internal static extern IntPtr CreateCursor(IntPtr instance,int x,int y,int width,int height,byte[] andPlane,byte[] xorPlane);
+ internal static IntPtr Blank(){int w=32,b=w*w/8;var andPlane=new byte[b];for(int i=0;i<b;i++)andPlane[i]=255;return CreateCursor(IntPtr.Zero,0,0,w,w,andPlane,new byte[b]);}
  internal static IntPtr Read(string file,int pixels){var h=LoadImage(IntPtr.Zero,file,2,pixels,pixels,0x10);if(h==IntPtr.Zero)throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(),"Cannot load cursor: "+Path.GetFileName(file));return h;}
 }
 
@@ -102,13 +104,13 @@ static class Themes {
  internal static string Folder(Preferences p){
   if(p.CustomColor=="")return Path.Combine(Base,p.Theme);
   var color=ColorTranslator.FromHtml(p.CustomColor);
-  string cache=Path.Combine(Preferences.Data,"themes-v0.1.0",color.R.ToString("x2")+color.G.ToString("x2")+color.B.ToString("x2"));
+  string cache=Path.Combine(Preferences.Data,"themes-v0.1.3",color.R.ToString("x2")+color.G.ToString("x2")+color.B.ToString("x2"));
   if(!File.Exists(Path.Combine(cache,"complete"))){
    Directory.CreateDirectory(cache);
    foreach(var file in Directory.GetFiles(Path.Combine(Base,"rose"))){
     string ext=Path.GetExtension(file).ToLowerInvariant();if(ext!=".cur"&&ext!=".ani")continue;
     byte[] bytes=File.ReadAllBytes(file);Recolor(bytes,color);File.WriteAllBytes(Path.Combine(cache,Path.GetFileName(file)),bytes);
-   }File.WriteAllText(Path.Combine(cache,"complete"),"0.1.0");
+   }File.WriteAllText(Path.Combine(cache,"complete"),"0.1.3");
   }return cache;
  }
  static uint U32(byte[] b,int n){return BitConverter.ToUInt32(b,n);}
@@ -204,6 +206,8 @@ class CursorContext:ApplicationContext {
  readonly EventWaitHandle stop,reload,show;
  readonly Timer timer=new Timer();readonly Stopwatch clock=Stopwatch.StartNew();readonly NotifyIcon tray=new NotifyIcon();
  string folder,current="",handCurrent="";IntPtr hand;Native.Point previous;bool downBefore,handBefore;double moved,clickUntil,handUntil;int polls,switches;
+ // A resident helper is not proof of active screen control; keep this opt-in.
+ bool autoHide=false,manualHide,suspended;double detectAt;
  SettingsWindow settings;
  readonly Dictionary<uint,string> expected=new Dictionary<uint,string>();
  double checkedAt;int repairs;
@@ -211,11 +215,14 @@ class CursorContext:ApplicationContext {
   pref=p;stop=s;reload=r;show=sh;
   var watch=new ProcessStartInfo(Application.ExecutablePath,"--watch "+Process.GetCurrentProcess().Id+" "+Program.Session){UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden};Process.Start(watch);
   tray.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);tray.Text="MellowCursor · Ctrl+Alt+F12 to exit";
-  var menu=new ContextMenuStrip();menu.Items.Add("Settings / 设置",null,(a,b)=>OpenSettings());menu.Items.Add("Exit & restore / 退出并恢复",null,(a,b)=>ExitThread());tray.ContextMenuStrip=menu;tray.DoubleClick+=(a,b)=>OpenSettings();tray.Visible=true;
+  var menu=new ContextMenuStrip();menu.Items.Add("Settings / 设置",null,(a,b)=>OpenSettings());
+  var auto=new ToolStripMenuItem("Auto-hide during screen control / 屏幕接管时自动隐藏"){Checked=autoHide,CheckOnClick=true};auto.CheckedChanged+=(a,b)=>{autoHide=auto.Checked;UpdateSuspension();};menu.Items.Add(auto);
+  var manual=new ToolStripMenuItem("Hide pointer now / 立即隐藏指针"){Checked=false,CheckOnClick=true};manual.CheckedChanged+=(a,b)=>{manualHide=manual.Checked;UpdateSuspension();};menu.Items.Add(manual);
+  menu.Items.Add("Exit & restore / 退出并恢复",null,(a,b)=>ExitThread());tray.ContextMenuStrip=menu;tray.DoubleClick+=(a,b)=>OpenSettings();tray.Visible=true;
   ApplyTheme();Native.GetCursorPos(out previous);timer.Interval=12;timer.Tick+=(a,b)=>Tick();timer.Start();if(open)OpenSettings();
  }
  internal Preferences Pref {get{return pref;}}
- internal void Change(Action<Preferences> update){update(pref);pref.Save();ApplyTheme();}
+ internal void Change(Action<Preferences> update){update(pref);pref.Save();ApplyTheme();if(suspended)HideCursors();}
  void ApplyTheme(){
   folder=Themes.Folder(pref);
   // Validate a complete theme before changing any system role.
@@ -226,12 +233,29 @@ class CursorContext:ApplicationContext {
  }
  void SetRole(string name,uint role){var h=Native.Read(Path.Combine(folder,name),pref.Pixels);if(!Native.SetSystemCursor(h,role)){Native.DestroyCursor(h);throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());}expected[role]=Native.Fingerprint(role);}
  void SetArrow(string name){if(name==current)return;SetRole(name,32512);current=name;switches++;}
+ bool ComputerUseActive(){
+  try{foreach(var p in Process.GetProcessesByName("node"))using(p){try{string path=p.MainModule.FileName;if(path!=null&&path.IndexOf("cua_node",StringComparison.OrdinalIgnoreCase)>=0)return true;}catch{}}}catch{}
+  return false;
+ }
+ void UpdateSuspension(){
+  bool want=manualHide||(autoHide&&ComputerUseActive());if(want==suspended)return;
+  suspended=want;if(suspended)HideCursors();else ApplyTheme();
+ }
+ void HideCursors(){
+  foreach(uint role in Themes.Roles){var h=Native.Blank();if(h==IntPtr.Zero)continue;if(!Native.SetSystemCursor(h,role))Native.DestroyCursor(h);}
+  var arrow=Native.Blank();if(arrow!=IntPtr.Zero&&!Native.SetSystemCursor(arrow,32512))Native.DestroyCursor(arrow);
+  current="";handCurrent="";
+ }
+ void WriteHealth(){File.WriteAllText(Path.Combine(Preferences.Data,"health.json"),new JavaScriptSerializer().Serialize(new {pid=Process.GetCurrentProcess().Id,theme=pref.CustomColor==""?pref.Theme:pref.CustomColor,size=pref.Size,backend="native-system-cursor",polls=polls,switches=switches,keepApplied=pref.KeepApplied,repairs=repairs,suspended=suspended}));}
  void Tick(){
   if(stop.WaitOne(0)||((Native.GetAsyncKeyState(0x11)&0x8000)!=0&&(Native.GetAsyncKeyState(0x12)&0x8000)!=0&&(Native.GetAsyncKeyState(0x7B)&0x8000)!=0)){ExitThread();return;}
-  if(reload.WaitOne(0)){reload.Reset();pref=Preferences.Load();ApplyTheme();if(settings!=null&&!settings.IsDisposed)settings.Close();}
+  if(reload.WaitOne(0)){reload.Reset();pref=Preferences.Load();ApplyTheme();if(suspended)HideCursors();if(settings!=null&&!settings.IsDisposed)settings.Close();}
   if(show.WaitOne(0)){show.Reset();OpenSettings();}
+  double now=clock.Elapsed.TotalSeconds;
+  if(now-detectAt>0.5){detectAt=now;UpdateSuspension();}
+  if(suspended){if(++polls%300==0)WriteHealth();return;}
   Native.Point point;if(!Native.GetCursorPos(out point))return;
-  double now=clock.Elapsed.TotalSeconds;if(point.X!=previous.X||point.Y!=previous.Y)moved=now;previous=point;
+  if(point.X!=previous.X||point.Y!=previous.Y)moved=now;previous=point;
   bool down=(Native.GetAsyncKeyState(1)&0x8000)!=0;
   var info=new Native.CursorInfo();info.Size=Marshal.SizeOf(typeof(Native.CursorInfo));Native.GetCursorInfo(ref info);
   bool handDown=down&&info.Cursor==hand;if(handBefore&&!down)handUntil=now+.22;handBefore=handDown;
@@ -240,7 +264,7 @@ class CursorContext:ApplicationContext {
   if(downBefore&&!down)clickUntil=now+.2;downBefore=down;
   SetArrow(pref.ClickFeedback&&down?"native-pressed.cur":pref.ClickFeedback&&now<clickUntil?"native-click.ani":pref.IdleAnimation&&now-moved>.35?"native-idle.ani":"native-move-0.cur");
   if(pref.KeepApplied&&now-checkedAt>2){checkedAt=now;bool reset=false;foreach(var item in expected)if(Native.Fingerprint(item.Key)!=item.Value){reset=true;break;}if(reset){ApplyTheme();repairs++;}}
-  if(++polls%300==0)File.WriteAllText(Path.Combine(Preferences.Data,"health.json"),new JavaScriptSerializer().Serialize(new {pid=Process.GetCurrentProcess().Id,theme=pref.CustomColor==""?pref.Theme:pref.CustomColor,size=pref.Size,backend="native-system-cursor",polls=polls,switches=switches,keepApplied=pref.KeepApplied,repairs=repairs}));
+  if(++polls%300==0)WriteHealth();
  }
  void OpenSettings(){if(settings==null||settings.IsDisposed)settings=new SettingsWindow(this);settings.Show();settings.Activate();}
  protected override void ExitThreadCore(){timer.Stop();timer.Dispose();tray.Dispose();if(settings!=null)settings.Dispose();base.ExitThreadCore();}

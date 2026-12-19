@@ -8,7 +8,7 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v0.1.2
+        default: v0.1.3
 permissions:
   contents: write
 jobs:
@@ -23,6 +23,9 @@ jobs:
       - shell: pwsh
         run: ./package.ps1
       - run: python tests/verify_assets.py
+      - name: Validate hidden cursor transparency
+        shell: powershell
+        run: ./tests/verify_blank.ps1 -Exe ./build/MellowCursor/MellowCursor.exe
       - name: Validate native resource loading
         shell: pwsh
         run: |
