@@ -25,7 +25,6 @@ def ani(name,frames,jiffy):
     (root/name).write_bytes(b'RIFF'+struct.pack('<I',len(body))+body)
 for angle in range(-12,13,4):(root/('native-move-'+str(angle)+'.cur')).write_bytes(cur(frame(angle)))
 (root/'native-pressed.cur').write_bytes(cur(frame(pressed=True)))
-ani('native-idle.ani',(frame(15*math.sin(2*math.pi*i/156)) for i in range(156)),1)
 ani('native-click.ani',(frame(ripple=(i+1)/12) for i in range(12)),1)
 frame().save(root/'native-preview.png')
-print('Generated native cursors: 156-frame idle at 60fps, 12-frame click, 7 movement angles; hotspot (56,56)')
+print('Generated native cursors: 12-frame click, 7 movement angles; hotspot (56,56)')

@@ -24,7 +24,7 @@ def main():
     total=0
     for key,theme in palettes.items():
         folder=THEMES/key;roles=json.loads((THEMES/'rose'/'roles.json').read_text(encoding='utf-8'))
-        paths=[folder/r['file'] for r in roles]+[folder/n for n in ['native-move-0.cur','native-idle.ani','native-pressed.cur','native-click.ani','role-hand-pressed.cur','role-hand-click.ani']]
+        paths=[folder/r['file'] for r in roles]+[folder/n for n in ['native-move-0.cur','native-pressed.cur','native-click.ani','role-hand-pressed.cur','role-hand-click.ani']]
         for path in paths:
             decoded=frames(path.read_bytes());seen=set()
             for raw in decoded:

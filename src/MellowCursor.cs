@@ -148,7 +148,7 @@ static class Themes {
  internal static void Validate(){
   var assistant=Native.Read(Path.Combine(Base,"assistant","assistant.cur"),92);Native.DestroyCursor(assistant);
   foreach(string theme in Keys){string folder=Path.Combine(Base,theme);foreach(string file in Files){var h=Native.Read(Path.Combine(folder,file),128);Native.DestroyCursor(h);}
-   foreach(string name in new[]{"native-move-0.cur","native-idle.ani","native-pressed.cur","native-click.ani","role-hand-pressed.cur","role-hand-click.ani"}){var h=Native.Read(Path.Combine(folder,name),128);Native.DestroyCursor(h);}
+   foreach(string name in new[]{"native-move-0.cur","native-pressed.cur","native-click.ani","role-hand-pressed.cur","role-hand-click.ani"}){var h=Native.Read(Path.Combine(folder,name),128);Native.DestroyCursor(h);}
   }
  }
 }
@@ -237,7 +237,7 @@ class CursorContext:ApplicationContext {
   }
   // Validate a complete theme before changing any system role.
   foreach(string file in Themes.Files){var h=Native.Read(Path.Combine(folder,file),pref.Pixels);Native.DestroyCursor(h);}
-  foreach(string file in new[]{"native-move-0.cur","native-pressed.cur","native-idle.ani","native-click.ani","role-hand-pressed.cur","role-hand-click.ani"}){var h=Native.Read(Path.Combine(folder,file),pref.Pixels);Native.DestroyCursor(h);}
+  foreach(string file in new[]{"native-move-0.cur","native-pressed.cur","native-click.ani","role-hand-pressed.cur","role-hand-click.ani"}){var h=Native.Read(Path.Combine(folder,file),pref.Pixels);Native.DestroyCursor(h);}
   for(int i=0;i<Themes.Roles.Length;i++)SetRole(Themes.Files[i],Themes.Roles[i]);
   current="";handCurrent="role-hand.cur";hand=Native.LoadCursor(IntPtr.Zero,new IntPtr(32649));SetArrow("native-move-0.cur");moved=clock.Elapsed.TotalSeconds;
  }
@@ -272,7 +272,7 @@ class CursorContext:ApplicationContext {
   string handFile=pref.AssistantMode?"assistant.cur":pref.ClickFeedback?(handDown?"role-hand-pressed.cur":now<handUntil?"role-hand-click.ani":"role-hand.cur"):"role-hand.cur";
   if(handFile!=handCurrent){SetRole(handFile,32649);handCurrent=handFile;}
   if(downBefore&&!down)clickUntil=now+.2;downBefore=down;
-  SetArrow(pref.AssistantMode?"assistant.cur":pref.ClickFeedback&&down?"native-pressed.cur":pref.ClickFeedback&&now<clickUntil?"native-click.ani":pref.IdleAnimation&&now-moved>.35?"native-idle.ani":"native-move-0.cur");
+  SetArrow(pref.AssistantMode?"assistant.cur":pref.ClickFeedback&&down?"native-pressed.cur":pref.ClickFeedback&&now<clickUntil?"native-click.ani":"native-move-0.cur");
   if(pref.KeepApplied&&now-checkedAt>2){checkedAt=now;bool reset=false;foreach(var item in expected)if(Native.Fingerprint(item.Key)!=item.Value){reset=true;break;}if(reset){ApplyTheme();repairs++;}}
   if(++polls%300==0)WriteHealth();
  }
@@ -295,8 +295,7 @@ class SettingsWindow:Form {
    using(var dialog=new ColorDialog{FullOpen=true,Color=ColorTranslator.FromHtml(context.Pref.CustomColor==""?Themes.Colors[Array.IndexOf(Themes.Keys,context.Pref.Theme)]:context.Pref.CustomColor)})if(dialog.ShowDialog()==DialogResult.OK){context.Change(p=>{p.CustomColor=ColorTranslator.ToHtml(dialog.Color);p.AssistantMode=false;});RefreshChoices();}
   };Controls.Add(custom);
   var sizes=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(288,290),Width=255};sizes.Items.AddRange(new object[]{"Small / 小","Medium / 中","Large / 大"});sizes.SelectedIndex=context.Pref.Size=="small"?0:context.Pref.Size=="large"?2:1;sizes.SelectedIndexChanged+=(a,b)=>context.Change(p=>p.Size=new[]{"small","medium","large"}[sizes.SelectedIndex]);Controls.Add(sizes);
-  var idle=new CheckBox{Name="idle",Text="Idle sway / 停留摆动",Checked=context.Pref.IdleAnimation,AutoSize=true,Location=new Point(24,336)};idle.CheckedChanged+=(a,b)=>context.Change(p=>p.IdleAnimation=idle.Checked);Controls.Add(idle);
-  var clicks=new CheckBox{Name="clicks",Text="Click feedback / 点击反馈",Checked=context.Pref.ClickFeedback,AutoSize=true,Location=new Point(288,336)};clicks.CheckedChanged+=(a,b)=>context.Change(p=>p.ClickFeedback=clicks.Checked);Controls.Add(clicks);
+  var clicks=new CheckBox{Name="clicks",Text="Click feedback / 点击反馈",Checked=context.Pref.ClickFeedback,AutoSize=true,Location=new Point(24,336)};clicks.CheckedChanged+=(a,b)=>context.Change(p=>p.ClickFeedback=clicks.Checked);Controls.Add(clicks);
   var startup=new CheckBox{Text="Start with Windows / 登录自启动",Checked=Startup.Enabled,AutoSize=true,Location=new Point(24,378)};bool updatingStartup=false;startup.CheckedChanged+=(a,b)=>{if(updatingStartup)return;try{Startup.Set(startup.Checked);}catch(Exception error){Program.Log(error);updatingStartup=true;startup.Checked=Startup.Enabled;updatingStartup=false;MessageBox.Show(this,"Windows denied access to the Startup folder. The cursor theme can keep running.\nWindows 拒绝写入启动文件夹；光标主题仍继续运行。请使用有权限的账户配置登录启动。","MellowCursor",MessageBoxButtons.OK,MessageBoxIcon.Information);}};Controls.Add(startup);
   var keep=new CheckBox{Text="Keep applied / 持续保持",Checked=context.Pref.KeepApplied,AutoSize=true,Location=new Point(310,378)};keep.CheckedChanged+=(a,b)=>context.Change(p=>p.KeepApplied=keep.Checked);Controls.Add(keep);
   Controls.Add(new Label{Text="Close this window to keep running in the tray.  Ctrl + Alt + F12 exits and restores.\n关闭设置后驻留托盘；按 Ctrl + Alt + F12 退出并恢复鼠标。",AutoSize=true,ForeColor=Color.DimGray,Location=new Point(24,470),Font=new Font("Segoe UI",8.5f)});
@@ -308,6 +307,6 @@ class SettingsWindow:Form {
  }
  void RefreshChoices(){
   int i=0;foreach(Control control in Controls){var button=control as Button;if(button==null||i>=8)continue;button.FlatAppearance.BorderSize=(!context.Pref.AssistantMode&&context.Pref.CustomColor==""&&context.Pref.Theme==Themes.Keys[i])?3:0;i++;}
-  foreach(Control control in Controls){if(control.Name=="idle"||control.Name=="clicks")control.Enabled=!context.Pref.AssistantMode;if(control.Name=="assistant")((CheckBox)control).Checked=context.Pref.AssistantMode;}
+  foreach(Control control in Controls){if(control.Name=="clicks")control.Enabled=!context.Pref.AssistantMode;if(control.Name=="assistant")((CheckBox)control).Checked=context.Pref.AssistantMode;}
  }
 }
